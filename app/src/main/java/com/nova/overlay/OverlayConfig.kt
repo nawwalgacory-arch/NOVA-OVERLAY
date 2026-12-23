@@ -1,0 +1,12 @@
+package com.nova.overlay
+
+/** Creates a stable preferences key for a selected game name. */
+internal fun normalizeGameProfileKey(gameName: String): String =
+    gameName.trim().ifBlank { "default" }.replace(Regex("[^A-Za-z0-9]"), "_")
+
+/** Keeps overlay dimensions within a practical maximum while avoiding zero-sized views. */
+internal fun boundedOverlayScale(requested: Float, bitmapWidth: Int, bitmapHeight: Int, maxDimension: Float = 1000f): Float {
+    if (bitmapWidth <= 0 || bitmapHeight <= 0 || maxDimension <= 0f) return 0.1f
+    val upperBound = minOf(maxDimension / bitmapWidth, maxDimension / bitmapHeight)
+    return requested.coerceAtMost(upperBound).coerceAtLeast(0.1f)
+}

@@ -96,7 +96,13 @@ private fun NovaApp(activity: Activity) {
         }
     }
     LaunchedEffect(uri) {
-        if (uri != null && bitmap == null) bitmap = decodeOverlayBitmap(activity, uri!!)
+        if (uri != null && bitmap == null) {
+            val restored = decodeOverlayBitmap(activity, uri!!)
+            bitmap = restored
+            if (restored == null) {
+                status = "Gambar tersimpan tidak dapat diakses. Pilih ulang gambar atau hapus pilihan lama."
+            }
+        }
     }
     LaunchedEffect(game) {
         val key = normalizeGameProfileKey(game)

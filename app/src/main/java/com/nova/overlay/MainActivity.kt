@@ -197,7 +197,7 @@ private fun OverlayPage(
     CardSection("Overlay & Pratinjau") {
         Button(onClick = onPick, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.AddPhotoAlternate, null); Spacer(Modifier.width(8.dp)); Text("Pilih gambar dari perangkat") }
         Box(Modifier.fillMaxWidth().height(190.dp).background(Color(0xFF1C3551), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-            if (previewBitmap != null) Image(previewBitmap.asImageBitmap(), null, modifier = Modifier.fillMaxWidth(.85f).height(165.dp),
+            if (previewBitmap != null) Image(previewBitmap.asImageBitmap(), contentDescription = "Pratinjau gambar overlay NOVA", modifier = Modifier.fillMaxWidth(.85f).height(165.dp),
                 colorFilter = ColorFilter.colorMatrix(ComposeColorMatrix(ekdComposeMatrix(ekdMode, ekdStrength, ekdQuality))))
             else Text("Pratinjau gambar muncul di sini", color = Color.LightGray)
         }
@@ -511,7 +511,11 @@ class NovaOverlayService : Service() {
 }
 
 private class AlphaImageView(context: Context, private val bmp: Bitmap) : ImageView(context) {
-    init { setImageBitmap(bmp); scaleType = ImageView.ScaleType.FIT_XY }
+    init {
+        setImageBitmap(bmp)
+        contentDescription = "Gambar overlay NOVA"
+        scaleType = ImageView.ScaleType.FIT_XY
+    }
     fun alphaHit(x: Float, y: Float): Boolean {
         if (width <= 0 || height <= 0) return true
         val px = (x / width * bmp.width).toInt().coerceIn(0, bmp.width - 1)

@@ -303,14 +303,15 @@ private fun ekdComposeMatrix(mode: String, strength: Float = .4f, quality: Float
     val saturation = when (mode) {
         "VIVID" -> 1f + (.55f * qualityFactor)
         "SUPER" -> 1f + (.18f * amount)
-        "SUPER EKD" -> 1f + (.32f * amount * qualityFactor)
+        // SUPER EKD keeps original colour character with a restrained VIVID lift.
+        "SUPER EKD" -> 1f + (.18f * qualityFactor)
         "COSTUM" -> 1f + (.35f * amount * qualityFactor)
         else -> 1f
     }
     val contrast = when (mode) {
         "VIVID" -> 1f + (.12f * qualityFactor)
         "SUPER" -> 1f + (.14f * amount)
-        "SUPER EKD" -> 1f + (.30f * amount * qualityFactor)
+        "SUPER EKD" -> 1f + (.16f * qualityFactor)
         "COSTUM" -> 1f + (.25f * amount * qualityFactor)
         else -> 1f
     }
@@ -324,7 +325,9 @@ private fun ekdComposeMatrix(mode: String, strength: Float = .4f, quality: Float
 
 private fun ekdSharpnessAmount(mode: String, strength: Float, quality: Float): Float = when (mode) {
     "SUPER" -> .48f * (.75f + quality.coerceIn(0f, 1f) * .5f)
-    "SUPER EKD" -> .75f * strength.coerceIn(0f, 1f) * (.75f + quality.coerceIn(0f, 1f) * .5f)
+    // Strongest profile: prioritise detail while retaining a user-controlled intensity.
+    "SUPER EKD" -> (.8f * (.65f + strength.coerceIn(0f, 1f) * .35f) *
+        (.85f + quality.coerceIn(0f, 1f) * .3f)).coerceAtMost(.8f)
     else -> 0f
 }
 
@@ -402,7 +405,7 @@ private fun EkdPage(game: String, onGame: (String) -> Unit, onModeChanged: (Stri
         "SUPER" to "Profil ketajaman dan detail lebih tinggi.",
         "VIVID" to "Profil warna lebih hidup dan kontras lebih kuat.",
         "COSTUM" to "Atur kualitas dan intensitas visual secara manual.",
-        "SUPER EKD" to "Profil eksperimental dengan kombinasi efek visual tinggi."
+        "SUPER EKD" to "Mode tertinggi · detail tajam, warna sedikit lebih hidup, karakter warna asli tetap dijaga. Sasaran HD/4K+ mengikuti resolusi sumber dan kemampuan perangkat."
     )
     CardSection("Nova EKD · Grafis per game") {
         var expanded by remember { mutableStateOf(false) }

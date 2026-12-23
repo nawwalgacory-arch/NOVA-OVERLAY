@@ -53,6 +53,26 @@ class OverlayConfigTest {
         assertEquals(0, clampOverlayPosition(150, 1400, 1000))
     }
 
+
+    @Test
+    fun savedFractionMapsToAvailableScreenRange() {
+        assertEquals(0, overlayPositionFromFraction(0f, 200, 1000))
+        assertEquals(400, overlayPositionFromFraction(.5f, 200, 1000))
+        assertEquals(800, overlayPositionFromFraction(1f, 200, 1000))
+    }
+
+    @Test
+    fun savedFractionIsClampedAndNonFiniteValuesAreSafe() {
+        assertEquals(0, overlayPositionFromFraction(-.5f, 200, 1000))
+        assertEquals(800, overlayPositionFromFraction(1.5f, 200, 1000))
+        assertEquals(0, overlayPositionFromFraction(Float.NaN, 200, 1000))
+    }
+
+    @Test
+    fun overlayWiderThanScreenAlwaysStartsAtZero() {
+        assertEquals(0, overlayPositionFromFraction(.8f, 1200, 1000))
+    }
+
     @Test
     fun invalidBitmapDimensionsReturnSafeMinimum() {
         assertEquals(0.1f, boundedOverlayScale(1f, 0, 500), 0.0001f)

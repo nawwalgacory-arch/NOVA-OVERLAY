@@ -123,6 +123,19 @@ class OverlayConfigTest {
     }
 
     @Test
+    fun ekdControlsClampValuesToSliderRange() {
+        assertEquals(0f, normalizeEkdControl(-2f, .4f), 0.0001f)
+        assertEquals(1f, normalizeEkdControl(2f, .4f), 0.0001f)
+        assertEquals(.35f, normalizeEkdControl(.35f, .4f), 0.0001f)
+    }
+
+    @Test
+    fun ekdControlsReplaceNonFiniteSavedValuesWithDefaults() {
+        assertEquals(.4f, normalizeEkdControl(Float.NaN, .4f), 0.0001f)
+        assertEquals(.5f, normalizeEkdControl(Float.POSITIVE_INFINITY, .5f), 0.0001f)
+    }
+
+    @Test
     fun unknownOrMissingEkdProfileFallsBackToOriginal() {
         assertEquals("ORGI", normalizeEkdMode(null))
         assertEquals("ORGI", normalizeEkdMode(""))

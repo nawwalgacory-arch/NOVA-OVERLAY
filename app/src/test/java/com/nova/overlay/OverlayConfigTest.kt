@@ -43,6 +43,17 @@ class OverlayConfigTest {
     }
 
     @Test
+    fun invalidMaximumDimensionReturnsSafeMinimum() {
+        assertEquals(0.1f, boundedOverlayScale(1f, 400, 300, Float.NaN), 0.0001f)
+        assertEquals(0.1f, boundedOverlayScale(1f, 400, 300, -1f), 0.0001f)
+    }
+
+    @Test
+    fun overlayLargerThanScreenIsPinnedToOrigin() {
+        assertEquals(0, clampOverlayPosition(150, 1400, 1000))
+    }
+
+    @Test
     fun invalidBitmapDimensionsReturnSafeMinimum() {
         assertEquals(0.1f, boundedOverlayScale(1f, 0, 500), 0.0001f)
     }

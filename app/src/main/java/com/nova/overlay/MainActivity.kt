@@ -63,6 +63,8 @@ private fun NovaApp(activity: Activity) {
     var scale by remember { mutableFloatStateOf(prefs.getFloat("scale", 1f)) }
     var alpha by remember { mutableFloatStateOf(prefs.getFloat("alpha", 1f)) }
     var preset by remember { mutableStateOf(prefs.getString("preset", "Belum ada preset") ?: "Belum ada preset") }
+    var posX by remember { mutableFloatStateOf(prefs.getFloat("pos_x", 0.05f)) }
+    var posY by remember { mutableFloatStateOf(prefs.getFloat("pos_y", 0.12f)) }
     var tolerance by remember { mutableFloatStateOf(65f) }
     var softness by remember { mutableFloatStateOf(25f) }
     var status by remember { mutableStateOf("") }
@@ -117,6 +119,7 @@ private fun NovaApp(activity: Activity) {
                             } else {
                                 val intent = Intent(activity, NovaOverlayService::class.java)
                                 intent.putExtra("uri", uri.toString()); intent.putExtra("scale", scale); intent.putExtra("alpha", alpha)
+                                intent.putExtra("posX", posX); intent.putExtra("posY", posY)
                                 activity.startService(intent)
                                 status = "Overlay diminta untuk ditampilkan."
                             }
@@ -124,18 +127,23 @@ private fun NovaApp(activity: Activity) {
                         onHide = { activity.stopService(Intent(activity, NovaOverlayService::class.java)); status = "Overlay dihentikan." }
                     )
                     1 -> EkdPage(game) { game = it; prefs.edit().putString("game", it).apply() }
-                    else -> PresetPage(preset, { name ->
+                    else -> PresetPage(preset, posX, posY, { name ->
                         preset = name
                         when (name) {
-                            "Kiri atas", "Kanan atas" -> { scale = .8f; alpha = 1f }
-                            "Kiri bawah", "Kanan bawah" -> { scale = 1f; alpha = 1f }
-                            "Tengah" -> { scale = 1.2f; alpha = .9f }
+                            "Kiri atas" -> { posX = .03f; posY = .06f; scale = .8f; alpha = 1f }
+                            "Kanan atas" -> { posX = .72f; posY = .06f; scale = .8f; alpha = 1f }
+                            "Kiri bawah" -> { posX = .03f; posY = .72f; scale = 1f; alpha = 1f }
+                            "Kanan bawah" -> { posX = .65f; posY = .72f; scale = 1f; alpha = 1f }
+                            "Tengah" -> { posX = .38f; posY = .38f; scale = 1.2f; alpha = .9f }
                         }
-                        prefs.edit().putString("preset", name).putFloat("scale", scale).putFloat("alpha", alpha).apply()
+                        prefs.edit().putString("preset", name).putFloat("pos_x", posX).putFloat("pos_y", posY).putFloat("scale", scale).putFloat("alpha", alpha).apply()
+                    }, { x, y ->
+                        posX = x; posY = y
+                        prefs.edit().putFloat("pos_x", x).putFloat("pos_y", y).apply()
                     }, {
                         preset = "Custom tersimpan"
-                        prefs.edit().putString("preset", preset).putFloat("scale", scale).putFloat("alpha", alpha).apply()
-                        status = "Preset custom disimpan."
+                        prefs.edit().putString("preset", preset).putFloat("pos_x", posX).putFloat("pos_y", posY).putFloat("scale", scale).putFloat("alpha", alpha).apply()
+                        status = "Preset custom tersimpan. Posisi akan dipakai saat overlay ditampilkan."
                     })
                 }
             }
@@ -272,15 +280,19 @@ private fun EkdPage(game: String, onGame: (String) -> Unit) {
 }
 
 @Composable
-private fun PresetPage(current: String, select: (String) -> Unit, save: () -> Unit) {
+private fun PresetPage(current: String, x: Float, y: Float, select: (String) -> Unit, setPosition: (Float, Float) -> Unit, save: () -> Unit) {
     CardSection("Preset posisi overlay") {
         listOf("Kiri atas", "Kanan atas", "Kiri bawah", "Kanan bawah", "Tengah").forEach { name ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(current == name, { select(name) }); Text(name, color = Color.White)
             }
         }
-        OutlinedButton(onClick = save, modifier = Modifier.fillMaxWidth()) { Text("Simpan ukuran sebagai preset custom") }
-        Text("Preset menyimpan pilihan ukuran dan transparansi pada perangkat.", color = Color.LightGray, fontSize = 12.sp)
+        Text("Posisi horizontal: " + (x * 100).toInt() + "%", color = Color.White)
+        Slider(x, { setPosition(it, y) }, valueRange = 0f..0.9f)
+        Text("Posisi vertikal: " + (y * 100).toInt() + "%", color = Color.White)
+        Slider(y, { setPosition(x, it) }, valueRange = 0f..0.9f)
+        OutlinedButton(onClick = save, modifier = Modifier.fillMaxWidth()) { Text("Simpan posisi custom") }
+        Text("Posisi custom disimpan sebagai persentase layar dan diterapkan saat overlay dimulai. Ukuran overlay tetap mengikuti pengaturan ukuran di tab Overlay.", color = Color.LightGray, fontSize = 12.sp)
     }
 }
 
@@ -305,7 +317,11 @@ class NovaOverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = 24; y = 120
+            val metrics = resources.displayMetrics
+            val maxX = (metrics.widthPixels - width).coerceAtLeast(0)
+            val maxY = (metrics.heightPixels - height).coerceAtLeast(0)
+            x = (intent.getFloatExtra("posX", .05f).coerceIn(0f, 1f) * maxX).toInt()
+            y = (intent.getFloatExtra("posY", .12f).coerceIn(0f, 1f) * maxY).toInt()
         }
         view.setOnTouchListener(object : View.OnTouchListener {
             var downX = 0f; var downY = 0f; var originX = 0; var originY = 0

@@ -481,7 +481,13 @@ class NovaOverlayService : Service() {
                 if (!view.alphaHit(e.x, e.y)) return false
                 when (e.action) {
                     MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; originX = params.x; originY = params.y; return true }
-                    MotionEvent.ACTION_MOVE -> { params.x = originX + (e.rawX - downX).toInt(); params.y = originY + (e.rawY - downY).toInt(); manager?.updateViewLayout(view, params); return true }
+                    MotionEvent.ACTION_MOVE -> {
+                        val metrics = resources.displayMetrics
+                        params.x = clampOverlayPosition(originX + (e.rawX - downX).toInt(), params.width, metrics.widthPixels)
+                        params.y = clampOverlayPosition(originY + (e.rawY - downY).toInt(), params.height, metrics.heightPixels)
+                        manager?.updateViewLayout(view, params)
+                        return true
+                    }
                     MotionEvent.ACTION_UP -> {
                         val metrics = resources.displayMetrics
                         val maxX = (metrics.widthPixels - params.width).coerceAtLeast(1)

@@ -239,10 +239,18 @@ private fun OverlayPage(
 }
 
 // Decode large gallery images at a practical size to reduce memory pressure on phones.
+private fun openOverlayInputStream(context: Context, uri: Uri) =
+    if (uri.scheme == "file") {
+        uri.path?.let { path -> File(path).takeIf { it.isFile }?.inputStream() }
+    } else {
+        context.contentResolver.openInputStream(uri)
+    }
+
+// Supports both gallery content:// URIs and NOVA's own file:// chroma-key output.
 private fun decodeOverlayBitmap(context: Context, uri: Uri, maxDimension: Int = 1600): Bitmap? {
     return try {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        openOverlayInputStream(context, uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         var sample = 1
         while (bounds.outWidth / sample > maxDimension || bounds.outHeight / sample > maxDimension) {
@@ -252,7 +260,7 @@ private fun decodeOverlayBitmap(context: Context, uri: Uri, maxDimension: Int = 
             inSampleSize = sample
             inPreferredConfig = Bitmap.Config.ARGB_8888
         }
-        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+        openOverlayInputStream(context, uri)?.use { BitmapFactory.decodeStream(it, null, options) }
     } catch (_: Exception) {
         null
     }

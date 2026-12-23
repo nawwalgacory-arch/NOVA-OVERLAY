@@ -107,8 +107,8 @@ private fun NovaApp(activity: Activity) {
     LaunchedEffect(game) {
         val key = normalizeGameProfileKey(game)
         ekdMode = normalizeEkdMode(prefs.getString("ekd_${key}_mode", "ORGI"))
-        ekdStrength = prefs.getFloat("ekd_${key}_strength", .4f)
-        ekdQuality = prefs.getFloat("ekd_${key}_quality", .5f)
+        ekdStrength = normalizeEkdControl(prefs.getFloat("ekd_${key}_strength", .4f), .4f)
+        ekdQuality = normalizeEkdControl(prefs.getFloat("ekd_${key}_quality", .5f), .5f)
     }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Blue, background = Navy, surface = Panel)) {
@@ -391,8 +391,8 @@ private fun EkdPage(game: String, onGame: (String) -> Unit, onModeChanged: (Stri
     var strength by remember { mutableFloatStateOf(.4f) }
     LaunchedEffect(profileKey) {
         mode = normalizeEkdMode(prefs.getString("ekd_${profileKey}_mode", "ORGI"))
-        quality = prefs.getFloat("ekd_${profileKey}_quality", .5f)
-        strength = prefs.getFloat("ekd_${profileKey}_strength", .4f)
+        quality = normalizeEkdControl(prefs.getFloat("ekd_${profileKey}_quality", .5f), .5f)
+        strength = normalizeEkdControl(prefs.getFloat("ekd_${profileKey}_strength", .4f), .4f)
         onModeChanged(mode)
         onStrengthChanged(strength)
         onQualityChanged(quality)

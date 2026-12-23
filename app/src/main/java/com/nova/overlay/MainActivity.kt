@@ -208,7 +208,7 @@ private fun OverlayPage(
         OutlinedButton(onClick = { onTouchThrough(!touchThrough) }, modifier = Modifier.fillMaxWidth()) {
             Text(if (touchThrough) "Mode sentuhan: TEMBUS ke game" else "Mode sentuhan: GESER overlay")
         }
-        Text(if (touchThrough) "Sentuhan diteruskan ke game/aplikasi di bawah overlay. Overlay tidak dapat digeser saat mode ini aktif." else "Overlay dapat digeser, tetapi area jendelanya menerima sentuhan.", color = Color.LightGray, fontSize = 11.sp)
+        Text(if (touchThrough) "Mode ini membuat seluruh jendela overlay tidak menerima sentuhan. Ini belum berupa area tembus per-piksel mengikuti bentuk gambar; dukungan sentuhan juga dapat dibatasi Android 12+ atau aplikasi tertentu." else "Mode geser membuat jendela overlay menerima sentuhan agar gambar dapat dipindahkan; area transparan belum dijamin tembus ke game.", color = Color.LightGray, fontSize = 11.sp)
         Button(onClick = onShow, enabled = bitmap != null, modifier = Modifier.fillMaxWidth()) { Text("Tampilkan overlay di layar") }
         OutlinedButton(onClick = onHide, modifier = Modifier.fillMaxWidth()) { Text("Hentikan overlay") }
     }

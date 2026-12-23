@@ -464,8 +464,23 @@ class NovaOverlayService : Service() {
     private var overlay: AlphaImageView? = null
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val uri = intent?.getStringExtra("uri")?.let(Uri::parse) ?: return START_NOT_STICKY
-        val decoded = decodeOverlayBitmap(this, uri) ?: return START_NOT_STICKY
+        val rawUri = intent?.getStringExtra("uri")
+        if (rawUri.isNullOrBlank()) {
+            removeOverlay()
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        val uri = try { Uri.parse(rawUri) } catch (_: Exception) {
+            removeOverlay()
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        val decoded = decodeOverlayBitmap(this, uri)
+        if (decoded == null) {
+            removeOverlay()
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         val bmp = sharpenForEkd(decoded, ekdSharpnessAmount(intent.getStringExtra("ekdMode") ?: "ORGI", intent.getFloatExtra("ekdStrength", .4f), intent.getFloatExtra("ekdQuality", .5f)))
         removeOverlay()
         manager = getSystemService(WINDOW_SERVICE) as WindowManager

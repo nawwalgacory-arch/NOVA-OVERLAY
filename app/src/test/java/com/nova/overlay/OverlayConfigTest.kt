@@ -1,0 +1,32 @@
+package com.nova.overlay
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class OverlayConfigTest {
+    @Test
+    fun blankGameUsesDefaultProfileKey() {
+        assertEquals("default", normalizeGameProfileKey("   "))
+    }
+
+    @Test
+    fun gameNameIsTrimmedAndSanitized() {
+        assertEquals("Mobile_Legends", normalizeGameProfileKey(" Mobile Legends "))
+        assertEquals("Game_2", normalizeGameProfileKey("Game#2"))
+    }
+
+    @Test
+    fun overlayScaleDoesNotExceedMaximumDimension() {
+        assertEquals(0.5f, boundedOverlayScale(1f, 2000, 1000), 0.0001f)
+    }
+
+    @Test
+    fun overlayScaleHasMinimumForVerySmallRequest() {
+        assertEquals(0.1f, boundedOverlayScale(0f, 400, 300), 0.0001f)
+    }
+
+    @Test
+    fun invalidBitmapDimensionsReturnSafeMinimum() {
+        assertEquals(0.1f, boundedOverlayScale(1f, 0, 500), 0.0001f)
+    }
+}

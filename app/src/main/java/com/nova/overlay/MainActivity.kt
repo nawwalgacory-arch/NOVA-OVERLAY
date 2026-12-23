@@ -7,6 +7,8 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color as Pixel
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.PixelFormat
 import android.net.Uri
 import android.os.Bundle
@@ -33,6 +35,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix as ComposeColorMatrix
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -58,6 +62,7 @@ private fun NovaApp(activity: Activity) {
     val prefs = remember { activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     var tab by remember { mutableIntStateOf(0) }
     var game by remember { mutableStateOf(prefs.getString("game", "") ?: "") }
+    var ekdMode by remember { mutableStateOf("ORGI") }
     var uri by remember { mutableStateOf(prefs.getString("image_uri", null)?.let(Uri::parse)) }
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
     var scale by remember { mutableFloatStateOf(prefs.getFloat("scale", 1f)) }
@@ -80,6 +85,10 @@ private fun NovaApp(activity: Activity) {
     LaunchedEffect(uri) {
         if (uri != null && bitmap == null) bitmap = try { activity.contentResolver.openInputStream(uri!!)?.use { BitmapFactory.decodeStream(it) } } catch (_: Exception) { null }
     }
+    LaunchedEffect(game) {
+        val key = game.ifBlank { "default" }.replace(Regex("[^A-Za-z0-9]"), "_")
+        ekdMode = prefs.getString("ekd_${key}_mode", "ORGI") ?: "ORGI"
+    }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Blue, background = Navy, surface = Panel)) {
         Scaffold(containerColor = Navy, bottomBar = {
@@ -95,7 +104,7 @@ private fun NovaApp(activity: Activity) {
                 if (status.isNotBlank()) Text(status, color = Blue, modifier = Modifier.padding(top = 10.dp))
                 Spacer(Modifier.height(14.dp))
                 when (tab) {
-                    0 -> OverlayPage(bitmap, scale, { scale = it; prefs.edit().putFloat("scale", it).apply() },
+                    0 -> OverlayPage(bitmap, ekdMode, scale, { scale = it; prefs.edit().putFloat("scale", it).apply() },
                         alpha, { alpha = it; prefs.edit().putFloat("alpha", it).apply() },
                         tolerance, { tolerance = it }, softness, { softness = it },
                         onPick = { picker.launch(arrayOf("image/*")) },
@@ -120,13 +129,14 @@ private fun NovaApp(activity: Activity) {
                                 val intent = Intent(activity, NovaOverlayService::class.java)
                                 intent.putExtra("uri", uri.toString()); intent.putExtra("scale", scale); intent.putExtra("alpha", alpha)
                                 intent.putExtra("posX", posX); intent.putExtra("posY", posY)
+                                intent.putExtra("ekdMode", ekdMode)
                                 activity.startService(intent)
                                 status = "Overlay diminta untuk ditampilkan."
                             }
                         },
                         onHide = { activity.stopService(Intent(activity, NovaOverlayService::class.java)); status = "Overlay dihentikan." }
                     )
-                    1 -> EkdPage(game) { game = it; prefs.edit().putString("game", it).apply() }
+                    1 -> EkdPage(game, { game = it; prefs.edit().putString("game", it).apply() }, { ekdMode = it })
                     else -> PresetPage(preset, posX, posY, { name ->
                         preset = name
                         when (name) {
@@ -164,14 +174,15 @@ private fun CardSection(title: String, body: @Composable ColumnScope.() -> Unit)
 
 @Composable
 private fun OverlayPage(
-    bitmap: Bitmap?, scale: Float, setScale: (Float) -> Unit, alpha: Float, setAlpha: (Float) -> Unit,
+    bitmap: Bitmap?, ekdMode: String, scale: Float, setScale: (Float) -> Unit, alpha: Float, setAlpha: (Float) -> Unit,
     tolerance: Float, setTolerance: (Float) -> Unit, softness: Float, setSoftness: (Float) -> Unit,
     onPick: () -> Unit, onKey: () -> Unit, onShow: () -> Unit, onHide: () -> Unit
 ) {
     CardSection("Overlay & Pratinjau") {
         Button(onClick = onPick, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.AddPhotoAlternate, null); Spacer(Modifier.width(8.dp)); Text("Pilih gambar dari perangkat") }
         Box(Modifier.fillMaxWidth().height(190.dp).background(Color(0xFF1C3551), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-            if (bitmap != null) Image(bitmap.asImageBitmap(), null, modifier = Modifier.fillMaxWidth(.85f).height(165.dp))
+            if (bitmap != null) Image(bitmap.asImageBitmap(), null, modifier = Modifier.fillMaxWidth(.85f).height(165.dp),
+                colorFilter = ColorFilter.colorMatrix(ComposeColorMatrix(ekdComposeMatrix(ekdMode))))
             else Text("Pratinjau gambar muncul di sini", color = Color.LightGray)
         }
         Text("Ukuran: " + (scale * 100).toInt() + "%", color = Color.White)
@@ -187,6 +198,17 @@ private fun OverlayPage(
         Button(onClick = onKey, enabled = bitmap != null, modifier = Modifier.fillMaxWidth()) { Text("Hapus latar hijau") }
         Text("Versi ini memproses gambar diam dengan key hijau; chroma key video belum tersedia.", color = Color.LightGray, fontSize = 12.sp)
     }
+}
+
+private fun ekdComposeMatrix(mode: String): FloatArray {
+    val saturation = when (mode) { "VIVID" -> 1.45f; "SUPER", "SUPER EKD" -> 1.18f; else -> 1f }
+    val contrast = when (mode) { "SUPER EKD" -> 1.28f; "SUPER", "VIVID" -> 1.12f; else -> 1f }
+    val m = ColorMatrix()
+    m.setSaturation(saturation)
+    m.postConcat(ColorMatrix(floatArrayOf(
+        contrast,0f,0f,0f,0f, 0f,contrast,0f,0f,0f, 0f,0f,contrast,0f,0f, 0f,0f,0f,1f,0f
+    )))
+    return m.array
 }
 
 private fun keyGreen(src: Bitmap, tolerance: Float, softness: Float): Bitmap {
@@ -206,7 +228,7 @@ private fun keyGreen(src: Bitmap, tolerance: Float, softness: Float): Bitmap {
 }
 
 @Composable
-private fun EkdPage(game: String, onGame: (String) -> Unit) {
+private fun EkdPage(game: String, onGame: (String) -> Unit, onModeChanged: (String) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     val profileKey = remember(game) { game.ifBlank { "default" }.replace(Regex("[^A-Za-z0-9]"), "_") }
@@ -245,12 +267,14 @@ private fun EkdPage(game: String, onGame: (String) -> Unit) {
                     onClick = {
                         mode = option
                         prefs.edit().putString("ekd_${profileKey}_mode", option).apply()
+                        onModeChanged(option)
                     }
                 ) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(selected, {
                             mode = option
                             prefs.edit().putString("ekd_${profileKey}_mode", option).apply()
+                            onModeChanged(option)
                         })
                         Column(Modifier.weight(1f)) {
                             Text(option, color = Color.White, fontWeight = FontWeight.Bold)
@@ -307,6 +331,7 @@ class NovaOverlayService : Service() {
         manager = getSystemService(WINDOW_SERVICE) as WindowManager
         val view = AlphaImageView(this, bmp)
         view.alpha = intent.getFloatExtra("alpha", 1f)
+        view.colorFilter = ColorMatrixColorFilter(ColorMatrix(ekdComposeMatrix(intent.getStringExtra("ekdMode") ?: "ORGI")))
         val requestedFactor = intent.getFloatExtra("scale", 1f)
         val factor = requestedFactor.coerceAtMost(minOf(1000f / bmp.width, 1000f / bmp.height)).coerceAtLeast(0.1f)
         val params = WindowManager.LayoutParams(

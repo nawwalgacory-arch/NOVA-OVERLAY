@@ -63,6 +63,8 @@ private fun NovaApp(activity: Activity) {
     var tab by remember { mutableIntStateOf(0) }
     var game by remember { mutableStateOf(prefs.getString("game", "") ?: "") }
     var ekdMode by remember { mutableStateOf("ORGI") }
+    var ekdStrength by remember { mutableFloatStateOf(.4f) }
+    var ekdQuality by remember { mutableFloatStateOf(.5f) }
     var uri by remember { mutableStateOf(prefs.getString("image_uri", null)?.let(Uri::parse)) }
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
     var scale by remember { mutableFloatStateOf(prefs.getFloat("scale", 1f)) }
@@ -89,6 +91,8 @@ private fun NovaApp(activity: Activity) {
     LaunchedEffect(game) {
         val key = game.ifBlank { "default" }.replace(Regex("[^A-Za-z0-9]"), "_")
         ekdMode = prefs.getString("ekd_${key}_mode", "ORGI") ?: "ORGI"
+        ekdStrength = prefs.getFloat("ekd_${key}_strength", .4f)
+        ekdQuality = prefs.getFloat("ekd_${key}_quality", .5f)
     }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Blue, background = Navy, surface = Panel)) {
@@ -105,7 +109,7 @@ private fun NovaApp(activity: Activity) {
                 if (status.isNotBlank()) Text(status, color = Blue, modifier = Modifier.padding(top = 10.dp))
                 Spacer(Modifier.height(14.dp))
                 when (tab) {
-                    0 -> OverlayPage(bitmap, ekdMode, scale, { scale = it; prefs.edit().putFloat("scale", it).apply() },
+                    0 -> OverlayPage(bitmap, ekdMode, ekdStrength, ekdQuality, scale, { scale = it; prefs.edit().putFloat("scale", it).apply() },
                         alpha, { alpha = it; prefs.edit().putFloat("alpha", it).apply() },
                         tolerance, { tolerance = it }, softness, { softness = it },
                         touchThrough = touchThrough,
@@ -136,7 +140,7 @@ private fun NovaApp(activity: Activity) {
                                 val intent = Intent(activity, NovaOverlayService::class.java)
                                 intent.putExtra("uri", uri.toString()); intent.putExtra("scale", scale); intent.putExtra("alpha", alpha)
                                 intent.putExtra("posX", posX); intent.putExtra("posY", posY)
-                                intent.putExtra("ekdMode", ekdMode)
+                                intent.putExtra("ekdMode", ekdMode); intent.putExtra("ekdStrength", ekdStrength); intent.putExtra("ekdQuality", ekdQuality)
                                 intent.putExtra("touchThrough", touchThrough)
                                 activity.startService(intent)
                                 status = "Overlay diminta untuk ditampilkan."
@@ -144,7 +148,7 @@ private fun NovaApp(activity: Activity) {
                         },
                         onHide = { activity.stopService(Intent(activity, NovaOverlayService::class.java)); status = "Overlay dihentikan." }
                     )
-                    1 -> EkdPage(game, { game = it; prefs.edit().putString("game", it).apply() }, { ekdMode = it })
+                    1 -> EkdPage(game, { game = it; prefs.edit().putString("game", it).apply() }, { ekdMode = it }, { ekdStrength = it }, { ekdQuality = it })
                     else -> PresetPage(preset, posX, posY, { name ->
                         preset = name
                         when (name) {
@@ -182,7 +186,7 @@ private fun CardSection(title: String, body: @Composable ColumnScope.() -> Unit)
 
 @Composable
 private fun OverlayPage(
-    bitmap: Bitmap?, ekdMode: String, scale: Float, setScale: (Float) -> Unit, alpha: Float, setAlpha: (Float) -> Unit,
+    bitmap: Bitmap?, ekdMode: String, ekdStrength: Float, ekdQuality: Float, scale: Float, setScale: (Float) -> Unit, alpha: Float, setAlpha: (Float) -> Unit,
     tolerance: Float, setTolerance: (Float) -> Unit, softness: Float, setSoftness: (Float) -> Unit,
     touchThrough: Boolean, onTouchThrough: (Boolean) -> Unit,
     onPick: () -> Unit, onKey: () -> Unit, onShow: () -> Unit, onHide: () -> Unit
@@ -191,7 +195,7 @@ private fun OverlayPage(
         Button(onClick = onPick, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.AddPhotoAlternate, null); Spacer(Modifier.width(8.dp)); Text("Pilih gambar dari perangkat") }
         Box(Modifier.fillMaxWidth().height(190.dp).background(Color(0xFF1C3551), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
             if (bitmap != null) Image(bitmap.asImageBitmap(), null, modifier = Modifier.fillMaxWidth(.85f).height(165.dp),
-                colorFilter = ColorFilter.colorMatrix(ComposeColorMatrix(ekdComposeMatrix(ekdMode))))
+                colorFilter = ColorFilter.colorMatrix(ComposeColorMatrix(ekdComposeMatrix(ekdMode, ekdStrength, ekdQuality))))
             else Text("Pratinjau gambar muncul di sini", color = Color.LightGray)
         }
         Text("Ukuran: " + (scale * 100).toInt() + "%", color = Color.White)
@@ -213,9 +217,24 @@ private fun OverlayPage(
     }
 }
 
-private fun ekdComposeMatrix(mode: String): FloatArray {
-    val saturation = when (mode) { "VIVID" -> 1.45f; "SUPER", "SUPER EKD" -> 1.18f; else -> 1f }
-    val contrast = when (mode) { "SUPER EKD" -> 1.28f; "SUPER", "VIVID" -> 1.12f; else -> 1f }
+private fun ekdComposeMatrix(mode: String, strength: Float = .4f, quality: Float = .5f): FloatArray {
+    // This matrix is applied to NOVA's overlay image only, not to the game renderer.
+    val amount = strength.coerceIn(0f, 1f)
+    val qualityFactor = .75f + quality.coerceIn(0f, 1f) * .5f
+    val saturation = when (mode) {
+        "VIVID" -> 1f + (.55f * qualityFactor)
+        "SUPER" -> 1f + (.18f * amount)
+        "SUPER EKD" -> 1f + (.32f * amount * qualityFactor)
+        "COSTUM" -> 1f + (.35f * amount * qualityFactor)
+        else -> 1f
+    }
+    val contrast = when (mode) {
+        "VIVID" -> 1f + (.12f * qualityFactor)
+        "SUPER" -> 1f + (.14f * amount)
+        "SUPER EKD" -> 1f + (.30f * amount * qualityFactor)
+        "COSTUM" -> 1f + (.25f * amount * qualityFactor)
+        else -> 1f
+    }
     val m = ColorMatrix()
     m.setSaturation(saturation)
     m.postConcat(ColorMatrix(floatArrayOf(
@@ -241,7 +260,7 @@ private fun keyGreen(src: Bitmap, tolerance: Float, softness: Float): Bitmap {
 }
 
 @Composable
-private fun EkdPage(game: String, onGame: (String) -> Unit, onModeChanged: (String) -> Unit) {
+private fun EkdPage(game: String, onGame: (String) -> Unit, onModeChanged: (String) -> Unit, onStrengthChanged: (Float) -> Unit, onQualityChanged: (Float) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     val profileKey = remember(game) { game.ifBlank { "default" }.replace(Regex("[^A-Za-z0-9]"), "_") }
@@ -252,6 +271,8 @@ private fun EkdPage(game: String, onGame: (String) -> Unit, onModeChanged: (Stri
         mode = prefs.getString("ekd_${profileKey}_mode", "ORGI") ?: "ORGI"
         quality = prefs.getFloat("ekd_${profileKey}_quality", .5f)
         strength = prefs.getFloat("ekd_${profileKey}_strength", .4f)
+        onStrengthChanged(strength)
+        onQualityChanged(quality)
     }
     val descriptions = mapOf(
         "ORGI" to "Original bawaan EKD · tanpa penyesuaian tambahan.",
@@ -301,11 +322,13 @@ private fun EkdPage(game: String, onGame: (String) -> Unit, onModeChanged: (Stri
                 Slider(quality, {
                     quality = it
                     prefs.edit().putFloat("ekd_${profileKey}_quality", it).apply()
+                    onQualityChanged(it)
                 })
                 Text("Intensitas " + (strength * 100).toInt() + "%", color = Color.White)
                 Slider(strength, {
                     strength = it
                     prefs.edit().putFloat("ekd_${profileKey}_strength", it).apply()
+                    onStrengthChanged(it)
                 })
             }
             Text("Profil tersimpan khusus untuk $game: $mode", color = Blue, fontSize = 12.sp)
@@ -344,7 +367,7 @@ class NovaOverlayService : Service() {
         manager = getSystemService(WINDOW_SERVICE) as WindowManager
         val view = AlphaImageView(this, bmp)
         view.alpha = intent.getFloatExtra("alpha", 1f)
-        view.colorFilter = ColorMatrixColorFilter(ColorMatrix(ekdComposeMatrix(intent.getStringExtra("ekdMode") ?: "ORGI")))
+        view.colorFilter = ColorMatrixColorFilter(ColorMatrix(ekdComposeMatrix(intent.getStringExtra("ekdMode") ?: "ORGI", intent.getFloatExtra("ekdStrength", .4f), intent.getFloatExtra("ekdQuality", .5f))))
         val requestedFactor = intent.getFloatExtra("scale", 1f)
         val factor = requestedFactor.coerceAtMost(minOf(1000f / bmp.width, 1000f / bmp.height)).coerceAtLeast(0.1f)
         val params = WindowManager.LayoutParams(

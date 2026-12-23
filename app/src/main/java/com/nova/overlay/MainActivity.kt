@@ -8,6 +8,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color as Pixel
 import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.graphics.Region
 import android.net.Uri
 import android.os.Bundle
 import android.os.IBinder
@@ -264,6 +266,9 @@ class NovaOverlayService : Service() {
                 }; return true
             }
         })
+        // Batasi area sentuh ke piksel yang benar-benar terlihat pada PNG.
+        // Area transparan tidak menangkap sentuhan game di bawahnya.
+        params.setTouchableRegion(alphaRegion(bmp, params.width, params.height))
         overlay = view
         try { manager?.addView(view, params) } catch (_: Exception) { stopSelf() }
         return START_NOT_STICKY
@@ -280,4 +285,28 @@ private class AlphaImageView(context: Context, private val bmp: Bitmap) : ImageV
         val py = (y / height * bmp.height).toInt().coerceIn(0, bmp.height - 1)
         return Pixel.alpha(bmp.getPixel(px, py)) > 8
     }
+}
+
+
+private fun alphaRegion(bitmap: Bitmap, targetWidth: Int, targetHeight: Int): Region {
+    val region = Region()
+    if (bitmap.width <= 0 || bitmap.height <= 0 || targetWidth <= 0 || targetHeight <= 0) return region
+    val pixels = IntArray(bitmap.width * bitmap.height)
+    bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+    for (y in 0 until bitmap.height) {
+        var start = -1
+        for (x in 0..bitmap.width) {
+            val visible = x < bitmap.width && Pixel.alpha(pixels[y * bitmap.width + x]) > 8
+            if (visible && start < 0) start = x
+            if (!visible && start >= 0) {
+                val left = (start.toLong() * targetWidth / bitmap.width).toInt()
+                val right = ((x.toLong() * targetWidth / bitmap.width).toInt()).coerceAtLeast(left + 1)
+                val top = (y.toLong() * targetHeight / bitmap.height).toInt()
+                val bottom = (((y + 1L) * targetHeight / bitmap.height).toInt()).coerceAtLeast(top + 1)
+                region.op(Rect(left, top, right, bottom), Region.Op.UNION)
+                start = -1
+            }
+        }
+    }
+    return region
 }

@@ -12,3 +12,9 @@ internal fun boundedOverlayScale(requested: Float, bitmapWidth: Int, bitmapHeigh
     // Apply the minimum first, then the image-size ceiling so very large images remain capped.
     return safeRequest.coerceAtLeast(0.1f).coerceAtMost(upperBound)
 }
+
+/** Keeps a dragged overlay fully inside the available screen bounds. */
+internal fun clampOverlayPosition(position: Int, overlaySize: Int, screenSize: Int): Int {
+    val maximum = (screenSize - overlaySize).coerceAtLeast(0)
+    return position.coerceIn(0, maximum)
+}

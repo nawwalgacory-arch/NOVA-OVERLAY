@@ -335,6 +335,7 @@ private fun EkdPage(game: String, onGame: (String) -> Unit, onModeChanged: (Stri
         mode = prefs.getString("ekd_${profileKey}_mode", "ORGI") ?: "ORGI"
         quality = prefs.getFloat("ekd_${profileKey}_quality", .5f)
         strength = prefs.getFloat("ekd_${profileKey}_strength", .4f)
+        onModeChanged(mode)
         onStrengthChanged(strength)
         onQualityChanged(quality)
     }

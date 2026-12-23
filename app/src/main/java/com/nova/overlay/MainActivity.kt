@@ -1,8 +1,26 @@
 package com.nova.overlay
 
+import android.app.Activity
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color as Pixel
+import android.graphics.PixelFormat
+import android.net.Uri
 import android.os.Bundle
+import android.os.IBinder
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.ImageView
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -15,26 +33,53 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import java.io.File
+import java.io.FileOutputStream
+import kotlin.math.max
 
 private val Navy = Color(0xFF081426)
 private val Panel = Color(0xFF12243B)
 private val Blue = Color(0xFF35A7FF)
+private const val PREFS = "nova_overlay_settings"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { NovaApp() }
+        setContent { NovaApp(this) }
     }
 }
 
 @Composable
-private fun NovaApp() {
+private fun NovaApp(activity: Activity) {
+    val prefs = remember { activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     var tab by remember { mutableIntStateOf(0) }
-    var selectedGame by remember { mutableStateOf("Pilih game") }
-    var selectedPreset by remember { mutableStateOf("Belum ada preset") }
+    var game by remember { mutableStateOf(prefs.getString("game", "") ?: "") }
+    var uri by remember { mutableStateOf(prefs.getString("image_uri", null)?.let(Uri::parse)) }
+    var bitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var scale by remember { mutableFloatStateOf(prefs.getFloat("scale", 1f)) }
+    var alpha by remember { mutableFloatStateOf(prefs.getFloat("alpha", 1f)) }
+    var preset by remember { mutableStateOf(prefs.getString("preset", "Belum ada preset") ?: "Belum ada preset") }
+    var tolerance by remember { mutableFloatStateOf(65f) }
+    var softness by remember { mutableFloatStateOf(25f) }
+    var status by remember { mutableStateOf("") }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { chosen ->
+        if (chosen != null) {
+            try { activity.contentResolver.takePersistableUriPermission(chosen, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+            uri = chosen
+            prefs.edit().putString("image_uri", chosen.toString()).apply()
+            bitmap = try { activity.contentResolver.openInputStream(chosen)?.use { BitmapFactory.decodeStream(it) } } catch (_: Exception) { null }
+            status = if (bitmap != null) "Gambar siap dipratinjau." else "Gambar tidak dapat dibuka."
+        }
+    }
+    LaunchedEffect(uri) {
+        if (uri != null && bitmap == null) bitmap = try { activity.contentResolver.openInputStream(uri!!)?.use { BitmapFactory.decodeStream(it) } } catch (_: Exception) { null }
+    }
+
     MaterialTheme(colorScheme = darkColorScheme(primary = Blue, background = Navy, surface = Panel)) {
         Scaffold(containerColor = Navy, bottomBar = {
             NavigationBar(containerColor = Panel) {
@@ -42,15 +87,57 @@ private fun NovaApp() {
                 NavigationBarItem(tab == 1, { tab = 1 }, icon = { Icon(Icons.Default.Tune, null) }, label = { Text("Nova EKD") })
                 NavigationBarItem(tab == 2, { tab = 2 }, icon = { Icon(Icons.Default.Collections, null) }, label = { Text("Preset") })
             }
-        }) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(18.dp)) {
+        }) { pad ->
+            Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(18.dp)) {
                 Text("NOVA OVERLAY", fontSize = 25.sp, fontWeight = FontWeight.Black, color = Color.White)
                 Text("Custom overlay workspace", color = Color.LightGray, fontSize = 12.sp)
-                Spacer(Modifier.height(18.dp))
+                if (status.isNotBlank()) Text(status, color = Blue, modifier = Modifier.padding(top = 10.dp))
+                Spacer(Modifier.height(14.dp))
                 when (tab) {
-                    0 -> OverlayPage(selectedPreset) 
-                    1 -> EkdPage(selectedGame) { selectedGame = it }
-                    else -> PresetPage(selectedPreset) { selectedPreset = it }
+                    0 -> OverlayPage(bitmap, scale, { scale = it; prefs.edit().putFloat("scale", it).apply() },
+                        alpha, { alpha = it; prefs.edit().putFloat("alpha", it).apply() },
+                        tolerance, { tolerance = it }, softness, { softness = it },
+                        onPick = { picker.launch(arrayOf("image/*")) },
+                        onKey = {
+                            val src = bitmap
+                            if (src == null) status = "Pilih gambar dahulu."
+                            else try {
+                                val result = keyGreen(src, tolerance, softness)
+                                val file = File(activity.filesDir, "nova-key-" + System.currentTimeMillis() + ".png")
+                                FileOutputStream(file).use { result.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                                uri = Uri.fromFile(file); bitmap = result
+                                prefs.edit().putString("image_uri", uri.toString()).apply()
+                                status = "Chroma key diterapkan."
+                            } catch (e: Exception) { status = "Gagal memproses gambar: " + e.message }
+                        },
+                        onShow = {
+                            if (uri == null) status = "Pilih gambar overlay dahulu."
+                            else if (!android.provider.Settings.canDrawOverlays(activity)) {
+                                activity.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + activity.packageName)))
+                                status = "Aktifkan izin tampil di atas aplikasi lain, lalu kembali."
+                            } else {
+                                val intent = Intent(activity, NovaOverlayService::class.java)
+                                intent.putExtra("uri", uri.toString()); intent.putExtra("scale", scale); intent.putExtra("alpha", alpha)
+                                ContextCompat.startForegroundService(activity, intent)
+                                status = "Overlay diminta untuk ditampilkan."
+                            }
+                        },
+                        onHide = { activity.stopService(Intent(activity, NovaOverlayService::class.java)); status = "Overlay dihentikan." }
+                    )
+                    1 -> EkdPage(game) { game = it; prefs.edit().putString("game", it).apply() }
+                    else -> PresetPage(preset, { name ->
+                        preset = name
+                        when (name) {
+                            "Kiri atas", "Kanan atas" -> { scale = .8f; alpha = 1f }
+                            "Kiri bawah", "Kanan bawah" -> { scale = 1f; alpha = 1f }
+                            "Tengah" -> { scale = 1.2f; alpha = .9f }
+                        }
+                        prefs.edit().putString("preset", name).putFloat("scale", scale).putFloat("alpha", alpha).apply()
+                    }, {
+                        preset = "Custom tersimpan"
+                        prefs.edit().putString("preset", preset).putFloat("scale", scale).putFloat("alpha", alpha).apply()
+                        status = "Preset custom disimpan."
+                    })
                 }
             }
         }
@@ -58,86 +145,136 @@ private fun NovaApp() {
 }
 
 @Composable
-private fun SectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp),
-        modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
+private fun CardSection(title: String, body: @Composable ColumnScope.() -> Unit) {
+    Card(Modifier.fillMaxWidth().padding(bottom = 14.dp), shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Panel)) {
         Column(Modifier.padding(16.dp)) {
             Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-            Spacer(Modifier.height(12.dp))
-            content()
+            Spacer(Modifier.height(10.dp)); body()
         }
     }
 }
 
 @Composable
-private fun OverlayPage(selectedPreset: String) {
-    var scale by remember { mutableFloatStateOf(1f) }
-    var alpha by remember { mutableFloatStateOf(1f) }
-    var chroma by remember { mutableStateOf(false) }
-    var showPreview by remember { mutableStateOf(true) }
-    SectionCard("Overlay & Pratinjau") {
-        Text("Pilih gambar overlay. PNG transparan akan mempertahankan bentuk/sketsanya.", color = Color.LightGray)
-        Spacer(Modifier.height(10.dp))
-        Box(Modifier.fillMaxWidth().height(150.dp).background(Color(0xFF1C3551), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-            if (showPreview) Box(Modifier.size(width = (150 * scale).dp, height = (72 * scale).dp).background(Blue.copy(alpha = alpha), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                Text("PREVIEW", color = Color.White, fontWeight = FontWeight.Bold)
-            } else Text("Pratinjau disembunyikan", color = Color.LightGray)
+private fun OverlayPage(
+    bitmap: Bitmap?, scale: Float, setScale: (Float) -> Unit, alpha: Float, setAlpha: (Float) -> Unit,
+    tolerance: Float, setTolerance: (Float) -> Unit, softness: Float, setSoftness: (Float) -> Unit,
+    onPick: () -> Unit, onKey: () -> Unit, onShow: () -> Unit, onHide: () -> Unit
+) {
+    CardSection("Overlay & Pratinjau") {
+        Button(onClick = onPick, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.AddPhotoAlternate, null); Spacer(Modifier.width(8.dp)); Text("Pilih gambar dari perangkat") }
+        Box(Modifier.fillMaxWidth().height(190.dp).background(Color(0xFF1C3551), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+            if (bitmap != null) Image(bitmap.asImageBitmap(), null, modifier = Modifier.fillMaxWidth(.85f).height(165.dp))
+            else Text("Pratinjau gambar muncul di sini", color = Color.LightGray)
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Tampilkan pratinjau", Modifier.weight(1f), color = Color.White)
-            Switch(showPreview, { showPreview = it })
-        }
-        Text("Ukuran: ${(scale * 100).toInt()}%", color = Color.White)
-        Slider(scale, { scale = it }, valueRange = 0.5f..2f)
-        Text("Transparansi: ${(alpha * 100).toInt()}%", color = Color.White)
-        Slider(alpha, { alpha = it })
+        Text("Ukuran: " + (scale * 100).toInt() + "%", color = Color.White)
+        Slider(scale, setScale, valueRange = .25f..2.5f)
+        Text("Transparansi: " + (alpha * 100).toInt() + "%", color = Color.White)
+        Slider(alpha, setAlpha)
+        Button(onClick = onShow, enabled = bitmap != null, modifier = Modifier.fillMaxWidth()) { Text("Tampilkan overlay di layar") }
+        OutlinedButton(onClick = onHide, modifier = Modifier.fillMaxWidth()) { Text("Hentikan overlay") }
     }
-    SectionCard("Chroma Key") {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Aktifkan chroma key", Modifier.weight(1f), color = Color.White)
-            Switch(chroma, { chroma = it })
-        }
-        Text(if (chroma) "Kontrol warna, tolerance, dan edge softness menyusul pada editor media." else "Menghapus warna latar tertentu dari media overlay.", color = Color.LightGray)
-    }
-    SectionCard("Preset aktif") {
-        Text(selectedPreset, color = Color.White)
-        Text("Pilih preset tersimpan dari tab Preset untuk menerapkan posisi/ukuran.", color = Color.LightGray)
+    CardSection("Chroma Key · Gambar") {
+        Text("Tolerance " + tolerance.toInt(), color = Color.White); Slider(tolerance, setTolerance, valueRange = 0f..180f)
+        Text("Edge softness " + softness.toInt(), color = Color.White); Slider(softness, setSoftness, valueRange = 0f..100f)
+        Button(onClick = onKey, enabled = bitmap != null, modifier = Modifier.fillMaxWidth()) { Text("Hapus latar hijau") }
+        Text("Versi ini memproses gambar diam dengan key hijau; chroma key video belum tersedia.", color = Color.LightGray, fontSize = 12.sp)
     }
 }
 
+private fun keyGreen(src: Bitmap, tolerance: Float, softness: Float): Bitmap {
+    val out = src.copy(Bitmap.Config.ARGB_8888, true)
+    val w = out.width; val h = out.height
+    val px = IntArray(w * h); out.getPixels(px, 0, w, 0, 0, w, h)
+    val edge = max(1f, softness)
+    for (i in px.indices) {
+        val c = px[i]; val r = Pixel.red(c).toFloat(); val g = Pixel.green(c).toFloat(); val b = Pixel.blue(c).toFloat()
+        val greenExcess = g - max(r, b)
+        if (greenExcess > tolerance) {
+            val fade = ((greenExcess - tolerance) / edge).coerceIn(0f, 1f)
+            px[i] = Pixel.argb((Pixel.alpha(c) * (1f - fade)).toInt(), r.toInt(), g.toInt(), b.toInt())
+        }
+    }
+    out.setPixels(px, 0, w, 0, 0, w, h); return out
+}
+
 @Composable
-private fun EkdPage(selectedGame: String, onGame: (String) -> Unit) {
-    var quality by remember { mutableFloatStateOf(0.5f) }
-    var enhancement by remember { mutableFloatStateOf(0.4f) }
-    SectionCard("Nova EKD · Grafis per game") {
-        Text("Pilih game terlebih dahulu", color = Color.White)
+private fun EkdPage(game: String, onGame: (String) -> Unit) {
+    var quality by remember { mutableFloatStateOf(.5f) }
+    var strength by remember { mutableFloatStateOf(.4f) }
+    CardSection("Nova EKD · Grafis per game") {
         var expanded by remember { mutableStateOf(false) }
-        Box {
-            OutlinedButton(onClick = { expanded = true }) { Text(selectedGame) }
-            DropdownMenu(expanded, { expanded = false }) {
-                listOf("Mobile Legends", "PUBG MOBILE", "Free Fire", "Genshin Impact", "Game lain").forEach {
-                    DropdownMenuItem(text = { Text(it) }, onClick = { onGame(it); expanded = false })
-                }
+        OutlinedButton(onClick = { expanded = true }) { Text(if (game.isBlank()) "Pilih game dahulu" else game) }
+        DropdownMenu(expanded, { expanded = false }) {
+            listOf("Mobile Legends", "PUBG MOBILE", "Free Fire", "Genshin Impact", "Game lain").forEach {
+                DropdownMenuItem(text = { Text(it) }, onClick = { onGame(it); expanded = false })
             }
         }
-        Text("Profil kualitas: ${(quality * 100).toInt()}%", color = Color.White)
-        Slider(quality, { quality = it })
-        Text("Intensitas peningkatan visual: ${(enhancement * 100).toInt()}%", color = Color.White)
-        Slider(enhancement, { enhancement = it })
-        Text("UI rancangan awal. Efek grafis nyata memerlukan integrasi yang didukung game, GPU, dan perangkat.", color = Color.LightGray, fontSize = 12.sp)
+        if (game.isNotBlank()) {
+            Text("Profil kualitas " + (quality * 100).toInt() + "%", color = Color.White); Slider(quality, { quality = it })
+            Text("Intensitas visual " + (strength * 100).toInt() + "%", color = Color.White); Slider(strength, { strength = it })
+        } else Text("Pilih game untuk membuka pengaturan profilnya.", color = Color.LightGray)
+        Text("Kontrol profil belum mengubah render game secara langsung. Integrasi grafis tergantung game, GPU, dan API yang tersedia.", color = Color.LightGray, fontSize = 12.sp)
     }
 }
 
 @Composable
-private fun PresetPage(selectedPreset: String, onSelect: (String) -> Unit) {
-    SectionCard("Preset posisi overlay") {
-        Text("Pilih preset agar tidak perlu mengatur posisi dari awal setiap kali.", color = Color.LightGray)
-        listOf("Kiri atas", "Kanan atas", "Kiri bawah", "Kanan bawah", "Tengah", "Custom tersimpan").forEach { preset ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = selectedPreset == preset, onClick = { onSelect(preset) })
-                Text(preset, color = Color.White)
+private fun PresetPage(current: String, select: (String) -> Unit, save: () -> Unit) {
+    CardSection("Preset posisi overlay") {
+        listOf("Kiri atas", "Kanan atas", "Kiri bawah", "Kanan bawah", "Tengah").forEach { name ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(current == name, { select(name) }); Text(name, color = Color.White)
             }
         }
-        Text("Preset menyimpan tata letak. Gambar overlay perlu diimpor sekali lalu disimpan di aplikasi.", color = Color.LightGray, fontSize = 12.sp)
+        OutlinedButton(onClick = save, modifier = Modifier.fillMaxWidth()) { Text("Simpan ukuran sebagai preset custom") }
+        Text("Preset menyimpan pilihan ukuran dan transparansi pada perangkat.", color = Color.LightGray, fontSize = 12.sp)
+    }
+}
+
+class NovaOverlayService : Service() {
+    private var manager: WindowManager? = null
+    private var overlay: AlphaImageView? = null
+    override fun onBind(intent: Intent?): IBinder? = null
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val uri = intent?.getStringExtra("uri")?.let(Uri::parse) ?: return START_NOT_STICKY
+        val bmp = try { contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } } catch (_: Exception) { null } ?: return START_NOT_STICKY
+        removeOverlay()
+        manager = getSystemService(WINDOW_SERVICE) as WindowManager
+        val view = AlphaImageView(this, bmp)
+        view.alpha = intent.getFloatExtra("alpha", 1f)
+        val factor = intent.getFloatExtra("scale", 1f)
+        val params = WindowManager.LayoutParams(
+            (bmp.width * factor).coerceIn(80f, 1000f).toInt(),
+            (bmp.height * factor).coerceIn(80f, 1000f).toInt(),
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.TOP or Gravity.START; x = 24; y = 120 }
+        view.setOnTouchListener(object : View.OnTouchListener {
+            var downX = 0f; var downY = 0f; var originX = 0; var originY = 0
+            override fun onTouch(v: View, e: MotionEvent): Boolean {
+                if (!view.alphaHit(e.x, e.y)) return false
+                when (e.action) {
+                    MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; originX = params.x; originY = params.y; return true }
+                    MotionEvent.ACTION_MOVE -> { params.x = originX + (e.rawX - downX).toInt(); params.y = originY + (e.rawY - downY).toInt(); manager?.updateViewLayout(view, params); return true }
+                    MotionEvent.ACTION_UP -> return true
+                }; return true
+            }
+        })
+        overlay = view
+        try { manager?.addView(view, params) } catch (_: Exception) { stopSelf() }
+        return START_NOT_STICKY
+    }
+    private fun removeOverlay() { try { overlay?.let { manager?.removeView(it) } } catch (_: Exception) {}; overlay = null }
+    override fun onDestroy() { removeOverlay(); super.onDestroy() }
+}
+
+private class AlphaImageView(context: Context, private val bmp: Bitmap) : ImageView(context) {
+    init { setImageBitmap(bmp); scaleType = ImageView.ScaleType.FIT_XY }
+    fun alphaHit(x: Float, y: Float): Boolean {
+        if (width <= 0 || height <= 0) return true
+        val px = (x / width * bmp.width).toInt().coerceIn(0, bmp.width - 1)
+        val py = (y / height * bmp.height).toInt().coerceIn(0, bmp.height - 1)
+        return Pixel.alpha(bmp.getPixel(px, py)) > 8
     }
 }

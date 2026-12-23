@@ -357,7 +357,30 @@ private fun EkdPage(game: String, onGame: (String) -> Unit, onModeChanged: (Stri
                 DropdownMenuItem(text = { Text(it) }, onClick = { onGame(it); expanded = false })
             }
         }
-        if (game.isNotBlank()) {
+        var customGameName by remember { mutableStateOf("") }
+        if (game == "Game lain") {
+            OutlinedTextField(
+                value = customGameName,
+                onValueChange = { customGameName = it },
+                label = { Text("Nama game") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White,
+                    focusedBorderColor = Blue,
+                    unfocusedBorderColor = Color.Gray,
+                    focusedLabelColor = Blue,
+                    unfocusedLabelColor = Color.LightGray
+                )
+            )
+            Button(
+                onClick = { if (customGameName.isNotBlank()) onGame(customGameName.trim()) },
+                enabled = customGameName.isNotBlank(),
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Gunakan game ini") }
+        }
+        if (game.isNotBlank() && game != "Game lain") {
             Text("VARIAN GRAFIS", color = Blue, fontWeight = FontWeight.Bold)
             listOf("ORGI", "SUPER", "VIVID", "COSTUM", "SUPER EKD").forEach { option ->
                 val selected = mode == option

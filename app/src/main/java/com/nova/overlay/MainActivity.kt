@@ -313,13 +313,11 @@ private fun keyGreen(src: Bitmap, tolerance: Float, softness: Float): Bitmap {
     val out = src.copy(Bitmap.Config.ARGB_8888, true)
     val w = out.width; val h = out.height
     val px = IntArray(w * h); out.getPixels(px, 0, w, 0, 0, w, h)
-    val edge = max(1f, softness)
     for (i in px.indices) {
         val c = px[i]; val r = Pixel.red(c).toFloat(); val g = Pixel.green(c).toFloat(); val b = Pixel.blue(c).toFloat()
         val greenExcess = g - max(r, b)
         if (greenExcess > tolerance) {
-            val fade = ((greenExcess - tolerance) / edge).coerceIn(0f, 1f)
-            px[i] = Pixel.argb((Pixel.alpha(c) * (1f - fade)).toInt(), r.toInt(), g.toInt(), b.toInt())
+            px[i] = Pixel.argb(chromaKeyAlpha(Pixel.alpha(c), greenExcess, tolerance, softness), r.toInt(), g.toInt(), b.toInt())
         }
     }
     out.setPixels(px, 0, w, 0, 0, w, h); return out

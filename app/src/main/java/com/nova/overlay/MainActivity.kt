@@ -329,7 +329,7 @@ private fun keyGreen(src: Bitmap, tolerance: Float, softness: Float): Bitmap {
 private fun EkdPage(game: String, onGame: (String) -> Unit, onModeChanged: (String) -> Unit, onStrengthChanged: (Float) -> Unit, onQualityChanged: (Float) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
-    val profileKey = remember(game) { game.ifBlank { "default" }.replace(Regex("[^A-Za-z0-9]"), "_") }
+    val profileKey = remember(game) { normalizeGameProfileKey(game) }
     var mode by remember { mutableStateOf("ORGI") }
     var quality by remember { mutableFloatStateOf(.5f) }
     var strength by remember { mutableFloatStateOf(.4f) }

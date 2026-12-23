@@ -199,21 +199,57 @@ private fun keyGreen(src: Bitmap, tolerance: Float, softness: Float): Bitmap {
 
 @Composable
 private fun EkdPage(game: String, onGame: (String) -> Unit) {
-    var quality by remember { mutableFloatStateOf(.5f) }
-    var strength by remember { mutableFloatStateOf(.4f) }
-    CardSection("Nova EKD · Grafis per game") {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
+    var mode by remember { mutableStateOf(prefs.getString("ekd_mode", "ORGI") ?: "ORGI") }
+    var quality by remember { mutableFloatStateOf(prefs.getFloat("ekd_quality", .5f)) }
+    var strength by remember { mutableFloatStateOf(prefs.getFloat("ekd_strength", .4f)) }
+    val descriptions = mapOf(
+        "ORGI" to "Tampilan original: mempertahankan karakter visual bawaan tanpa penyesuaian tambahan.",
+        "SUPER" to "Peningkatan ketajaman dan detail dengan intensitas lebih tinggi.",
+        "VIVID" to "Warna lebih hidup, kontras dan saturasi ditingkatkan.",
+        "COSTUM" to "Atur kualitas dan intensitas visual secara manual.",
+        "SUPER EKD" to "Profil eksperimental: kombinasi ketajaman, detail, warna, dan kontras tingkat tinggi."
+    )
+    CardSection("Nova EKD · Profil grafis per game") {
         var expanded by remember { mutableStateOf(false) }
-        OutlinedButton(onClick = { expanded = true }) { Text(if (game.isBlank()) "Pilih game dahulu" else game) }
+        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (game.isBlank()) "Pilih game dahulu" else game)
+        }
         DropdownMenu(expanded, { expanded = false }) {
             listOf("Mobile Legends", "PUBG MOBILE", "Free Fire", "Genshin Impact", "Game lain").forEach {
                 DropdownMenuItem(text = { Text(it) }, onClick = { onGame(it); expanded = false })
             }
         }
         if (game.isNotBlank()) {
-            Text("Profil kualitas " + (quality * 100).toInt() + "%", color = Color.White); Slider(quality, { quality = it })
-            Text("Intensitas visual " + (strength * 100).toInt() + "%", color = Color.White); Slider(strength, { strength = it })
-        } else Text("Pilih game untuk membuka pengaturan profilnya.", color = Color.LightGray)
-        Text("Kontrol profil belum mengubah render game secara langsung. Integrasi grafis tergantung game, GPU, dan API yang tersedia.", color = Color.LightGray, fontSize = 12.sp)
+            Text("Pilih varian Nova EKD", color = Color.White, fontWeight = FontWeight.Bold)
+            listOf("ORGI", "SUPER", "VIVID", "COSTUM", "SUPER EKD").forEach { option ->
+                val selected = mode == option
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                    colors = CardDefaults.cardColors(containerColor = if (selected) Color(0xFF1B4770) else Color(0xFF0B1B2D)),
+                    onClick = { mode = option; prefs.edit().putString("ekd_mode", option).apply() }
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected, { mode = option; prefs.edit().putString("ekd_mode", option).apply() })
+                        Column(Modifier.weight(1f)) {
+                            Text(option, color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(descriptions[option] ?: "", color = Color.LightGray, fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+            if (mode == "COSTUM" || mode == "SUPER EKD") {
+                Text("Kualitas " + (quality * 100).toInt() + "%", color = Color.White)
+                Slider(quality, { quality = it; prefs.edit().putFloat("ekd_quality", it).apply() })
+                Text("Intensitas efek " + (strength * 100).toInt() + "%", color = Color.White)
+                Slider(strength, { strength = it; prefs.edit().putFloat("ekd_strength", it).apply() })
+            }
+            Text("Profil tersimpan: $mode · $game", color = Blue, fontSize = 12.sp)
+        } else {
+            Text("Pilih game untuk membuka pilihan varian Nova EKD.", color = Color.LightGray)
+        }
+        Text("Catatan: pilihan varian dan nilainya tersimpan sebagai profil. Efek ini belum mengubah render game secara langsung; penerapan nyata memerlukan integrasi grafis yang didukung game, GPU, dan Android.", color = Color.LightGray, fontSize = 12.sp)
     }
 }
 

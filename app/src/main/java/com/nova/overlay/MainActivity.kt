@@ -114,7 +114,7 @@ private fun NovaApp(activity: Activity) {
                 if (status.isNotBlank()) Text(status, color = Blue, modifier = Modifier.padding(top = 10.dp))
                 Spacer(Modifier.height(14.dp))
                 when (tab) {
-                    0 -> OverlayPage(bitmap, ekdMode, ekdStrength, ekdQuality, scale, { scale = it; prefs.edit().putFloat("scale", it).apply() },
+                    0 -> OverlayPage(bitmap, uri != null, ekdMode, ekdStrength, ekdQuality, scale, { scale = it; prefs.edit().putFloat("scale", it).apply() },
                         alpha, { alpha = it; prefs.edit().putFloat("alpha", it).apply() },
                         tolerance, { tolerance = it; prefs.edit().putFloat("chroma_tolerance", it).apply() }, softness, { softness = it; prefs.edit().putFloat("chroma_softness", it).apply() },
                         touchThrough = touchThrough,
@@ -198,7 +198,7 @@ private fun CardSection(title: String, body: @Composable ColumnScope.() -> Unit)
 
 @Composable
 private fun OverlayPage(
-    bitmap: Bitmap?, ekdMode: String, ekdStrength: Float, ekdQuality: Float, scale: Float, setScale: (Float) -> Unit, alpha: Float, setAlpha: (Float) -> Unit,
+    bitmap: Bitmap?, hasSavedUri: Boolean, ekdMode: String, ekdStrength: Float, ekdQuality: Float, scale: Float, setScale: (Float) -> Unit, alpha: Float, setAlpha: (Float) -> Unit,
     tolerance: Float, setTolerance: (Float) -> Unit, softness: Float, setSoftness: (Float) -> Unit,
     touchThrough: Boolean, onTouchThrough: (Boolean) -> Unit,
     onPick: () -> Unit, onClear: () -> Unit, onKey: () -> Unit, onShow: () -> Unit, onHide: () -> Unit
@@ -208,7 +208,7 @@ private fun OverlayPage(
     }
     CardSection("Overlay & Pratinjau") {
         Button(onClick = onPick, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.AddPhotoAlternate, null); Spacer(Modifier.width(8.dp)); Text("Pilih gambar dari perangkat") }
-        OutlinedButton(onClick = onClear, enabled = bitmap != null, modifier = Modifier.fillMaxWidth()) { Text("Hapus gambar yang dipilih") }
+        OutlinedButton(onClick = onClear, enabled = hasSavedUri, modifier = Modifier.fillMaxWidth()) { Text("Hapus gambar yang dipilih") }
         Box(Modifier.fillMaxWidth().height(190.dp).background(Color(0xFF1C3551), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
             if (previewBitmap != null) Image(previewBitmap.asImageBitmap(), contentDescription = "Pratinjau gambar overlay NOVA", modifier = Modifier.fillMaxWidth(.85f).height(165.dp),
                 colorFilter = ColorFilter.colorMatrix(ComposeColorMatrix(ekdComposeMatrix(ekdMode, ekdStrength, ekdQuality))))

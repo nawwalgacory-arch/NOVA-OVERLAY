@@ -8,8 +8,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color as Pixel
 import android.graphics.PixelFormat
-import android.graphics.Region
-import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
 import android.os.IBinder
@@ -254,7 +252,6 @@ class NovaOverlayService : Service() {
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = 24; y = 120
-            setTouchableRegion(alphaRegion(bmp, width, height))
         }
         view.setOnTouchListener(object : View.OnTouchListener {
             var downX = 0f; var downY = 0f; var originX = 0; var originY = 0
@@ -283,26 +280,4 @@ private class AlphaImageView(context: Context, private val bmp: Bitmap) : ImageV
         val py = (y / height * bmp.height).toInt().coerceIn(0, bmp.height - 1)
         return Pixel.alpha(bmp.getPixel(px, py)) > 8
     }
-}
-
-private fun alphaRegion(bitmap: Bitmap, targetWidth: Int, targetHeight: Int): Region {
-    val region = Region()
-    val sx = targetWidth.toFloat() / bitmap.width
-    val sy = targetHeight.toFloat() / bitmap.height
-    for (y in 0 until bitmap.height) {
-        var runStart = -1
-        for (x in 0..bitmap.width) {
-            val visible = x < bitmap.width && Pixel.alpha(bitmap.getPixel(x, y)) > 8
-            if (visible && runStart < 0) runStart = x
-            if (!visible && runStart >= 0) {
-                val left = (runStart * sx).toInt()
-                val right = (x * sx).toInt().coerceAtLeast(left + 1)
-                val top = (y * sy).toInt()
-                val bottom = ((y + 1) * sy).toInt().coerceAtLeast(top + 1)
-                region.op(Rect(left, top, right, bottom), Region.Op.UNION)
-                runStart = -1
-            }
-        }
-    }
-    return region
 }

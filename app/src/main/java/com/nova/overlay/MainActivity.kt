@@ -81,12 +81,12 @@ private fun NovaApp(activity: Activity) {
             try { activity.contentResolver.takePersistableUriPermission(chosen, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
             uri = chosen
             prefs.edit().putString("image_uri", chosen.toString()).apply()
-            bitmap = try { activity.contentResolver.openInputStream(chosen)?.use { BitmapFactory.decodeStream(it) } } catch (_: Exception) { null }
+            bitmap = decodeOverlayBitmap(activity, chosen)
             status = if (bitmap != null) "Gambar siap dipratinjau." else "Gambar tidak dapat dibuka."
         }
     }
     LaunchedEffect(uri) {
-        if (uri != null && bitmap == null) bitmap = try { activity.contentResolver.openInputStream(uri!!)?.use { BitmapFactory.decodeStream(it) } } catch (_: Exception) { null }
+        if (uri != null && bitmap == null) bitmap = decodeOverlayBitmap(activity, uri!!)
     }
     LaunchedEffect(game) {
         val key = game.ifBlank { "default" }.replace(Regex("[^A-Za-z0-9]"), "_")
@@ -217,6 +217,26 @@ private fun OverlayPage(
         Text("Edge softness " + softness.toInt(), color = Color.White); Slider(softness, setSoftness, valueRange = 0f..100f)
         Button(onClick = onKey, enabled = bitmap != null, modifier = Modifier.fillMaxWidth()) { Text("Hapus latar hijau") }
         Text("Versi ini memproses gambar diam dengan key hijau; chroma key video belum tersedia.", color = Color.LightGray, fontSize = 12.sp)
+    }
+}
+
+// Decode large gallery images at a practical size to reduce memory pressure on phones.
+private fun decodeOverlayBitmap(context: Context, uri: Uri, maxDimension: Int = 1600): Bitmap? {
+    return try {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (bounds.outWidth / sample > maxDimension || bounds.outHeight / sample > maxDimension) {
+            sample *= 2
+        }
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+    } catch (_: Exception) {
+        null
     }
 }
 
@@ -408,7 +428,7 @@ class NovaOverlayService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val uri = intent?.getStringExtra("uri")?.let(Uri::parse) ?: return START_NOT_STICKY
-        val decoded = try { contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } } catch (_: Exception) { null } ?: return START_NOT_STICKY
+        val decoded = decodeOverlayBitmap(this, uri) ?: return START_NOT_STICKY
         val bmp = sharpenForEkd(decoded, ekdSharpnessAmount(intent.getStringExtra("ekdMode") ?: "ORGI", intent.getFloatExtra("ekdStrength", .4f), intent.getFloatExtra("ekdQuality", .5f)))
         removeOverlay()
         manager = getSystemService(WINDOW_SERVICE) as WindowManager

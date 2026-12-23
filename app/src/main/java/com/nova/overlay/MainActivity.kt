@@ -78,11 +78,16 @@ private fun NovaApp(activity: Activity) {
     var status by remember { mutableStateOf("") }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { chosen ->
         if (chosen != null) {
-            try { activity.contentResolver.takePersistableUriPermission(chosen, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
-            uri = chosen
-            prefs.edit().putString("image_uri", chosen.toString()).apply()
-            bitmap = decodeOverlayBitmap(activity, chosen)
-            status = if (bitmap != null) "Gambar siap dipratinjau." else "Gambar tidak dapat dibuka."
+            val decoded = decodeOverlayBitmap(activity, chosen)
+            if (decoded == null) {
+                status = "Gambar tidak dapat dibuka. Pilih file gambar lain."
+            } else {
+                try { activity.contentResolver.takePersistableUriPermission(chosen, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+                uri = chosen
+                bitmap = decoded
+                prefs.edit().putString("image_uri", chosen.toString()).apply()
+                status = "Gambar siap dipratinjau."
+            }
         }
     }
     LaunchedEffect(uri) {

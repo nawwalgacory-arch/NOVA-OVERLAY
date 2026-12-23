@@ -119,6 +119,13 @@ private fun NovaApp(activity: Activity) {
                             status = if (enabled) "Mode sentuhan tembus aktif. Overlay tidak bisa digeser saat mode ini aktif." else "Mode geser aktif. Overlay dapat dipindahkan dengan menyeret gambar."
                         },
                         onPick = { picker.launch(arrayOf("image/*")) },
+                        onClear = {
+                            activity.stopService(Intent(activity, NovaOverlayService::class.java))
+                            uri = null
+                            bitmap = null
+                            prefs.edit().remove("image_uri").apply()
+                            status = "Gambar overlay dihapus."
+                        },
                         onKey = {
                             val src = bitmap
                             if (src == null) status = "Pilih gambar dahulu."
@@ -189,13 +196,14 @@ private fun OverlayPage(
     bitmap: Bitmap?, ekdMode: String, ekdStrength: Float, ekdQuality: Float, scale: Float, setScale: (Float) -> Unit, alpha: Float, setAlpha: (Float) -> Unit,
     tolerance: Float, setTolerance: (Float) -> Unit, softness: Float, setSoftness: (Float) -> Unit,
     touchThrough: Boolean, onTouchThrough: (Boolean) -> Unit,
-    onPick: () -> Unit, onKey: () -> Unit, onShow: () -> Unit, onHide: () -> Unit
+    onPick: () -> Unit, onClear: () -> Unit, onKey: () -> Unit, onShow: () -> Unit, onHide: () -> Unit
 ) {
     val previewBitmap = remember(bitmap, ekdMode, ekdStrength, ekdQuality) {
         bitmap?.let { source -> sharpenForEkd(source, ekdSharpnessAmount(ekdMode, ekdStrength, ekdQuality)) }
     }
     CardSection("Overlay & Pratinjau") {
         Button(onClick = onPick, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.AddPhotoAlternate, null); Spacer(Modifier.width(8.dp)); Text("Pilih gambar dari perangkat") }
+        OutlinedButton(onClick = onClear, enabled = bitmap != null, modifier = Modifier.fillMaxWidth()) { Text("Hapus gambar yang dipilih") }
         Box(Modifier.fillMaxWidth().height(190.dp).background(Color(0xFF1C3551), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
             if (previewBitmap != null) Image(previewBitmap.asImageBitmap(), contentDescription = "Pratinjau gambar overlay NOVA", modifier = Modifier.fillMaxWidth(.85f).height(165.dp),
                 colorFilter = ColorFilter.colorMatrix(ComposeColorMatrix(ekdComposeMatrix(ekdMode, ekdStrength, ekdQuality))))

@@ -130,6 +130,26 @@ class OverlayConfigTest {
     }
 
     @Test
+    fun originalAndVividProfilesDoNotApplySharpening() {
+        assertEquals(0f, ekdSharpnessAmount("ORGI", 1f, 1f), 0.0001f)
+        assertEquals(0f, ekdSharpnessAmount("VIVID", 1f, 1f), 0.0001f)
+        assertEquals(0f, ekdSharpnessAmount("COSTUM", 1f, 1f), 0.0001f)
+    }
+
+    @Test
+    fun superProfileUsesQualityWithinExpectedRange() {
+        assertEquals(0.36f, ekdSharpnessAmount("SUPER", 0f, 0f), 0.0001f)
+        assertEquals(0.60f, ekdSharpnessAmount("SUPER", 1f, 1f), 0.0001f)
+    }
+
+    @Test
+    fun superEkdStrengthAndQualityAreClamped() {
+        assertEquals(0f, ekdSharpnessAmount("SUPER EKD", -1f, 1f), 0.0001f)
+        assertEquals(0.9f, ekdSharpnessAmount("SUPER EKD", 1f, 1f), 0.0001f)
+        assertEquals(0.75f, ekdSharpnessAmount("SUPER EKD", 1f, 0f), 0.0001f)
+    }
+
+    @Test
     fun invalidBitmapDimensionsReturnSafeMinimum() {
         assertEquals(0.1f, boundedOverlayScale(1f, 0, 500), 0.0001f)
     }

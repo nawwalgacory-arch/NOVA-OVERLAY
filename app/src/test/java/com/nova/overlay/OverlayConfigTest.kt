@@ -36,6 +36,13 @@ class OverlayConfigTest {
     }
 
     @Test
+    fun draggedOverlayPositionIsClampedToScreen() {
+        assertEquals(0, clampOverlayPosition(-20, 200, 1000))
+        assertEquals(800, clampOverlayPosition(950, 200, 1000))
+        assertEquals(0, clampOverlayPosition(20, 1200, 1000))
+    }
+
+    @Test
     fun invalidBitmapDimensionsReturnSafeMinimum() {
         assertEquals(0.1f, boundedOverlayScale(1f, 0, 500), 0.0001f)
     }

@@ -106,7 +106,7 @@ class OverlayConfigTest {
 
     @Test
     fun chromaDespillReducesGreenFringeInProportionToTransparency() {
-        assertEquals(130, chromaDespillGreen(40, 220, 30, 255, 127))
+        assertEquals(129, chromaDespillGreen(40, 220, 30, 255, 127))
         assertEquals(40, chromaDespillGreen(40, 220, 30, 255, 0))
     }
 

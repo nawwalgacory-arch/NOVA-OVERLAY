@@ -57,3 +57,7 @@ internal fun chromaDespillGreen(red: Int, green: Int, blue: Int, originalAlpha: 
     return (safeGreen - (safeGreen - neutralGreen).coerceAtLeast(0) * removedFraction)
         .toInt().coerceIn(0, 255)
 }
+
+/** Hides the developer-only graphics profile from the public edition. */
+internal fun availableEkdMode(mode: String, isDeveloperBuild: Boolean): String =
+    if (mode == "SUPER EKD" && !isDeveloperBuild) "ORGI" else normalizeEkdMode(mode)

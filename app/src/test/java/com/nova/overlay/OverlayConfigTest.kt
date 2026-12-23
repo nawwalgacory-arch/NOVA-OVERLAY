@@ -26,6 +26,16 @@ class OverlayConfigTest {
     }
 
     @Test
+    fun veryLargeBitmapStillRespectsMaximumDimension() {
+        assertEquals(0.01f, boundedOverlayScale(1f, 100_000, 50_000), 0.0001f)
+    }
+
+    @Test
+    fun nonFiniteScaleFallsBackToSafeValue() {
+        assertEquals(0.1f, boundedOverlayScale(Float.NaN, 400, 300), 0.0001f)
+    }
+
+    @Test
     fun invalidBitmapDimensionsReturnSafeMinimum() {
         assertEquals(0.1f, boundedOverlayScale(1f, 0, 500), 0.0001f)
     }

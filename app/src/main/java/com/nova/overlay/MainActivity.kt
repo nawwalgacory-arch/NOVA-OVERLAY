@@ -1,6 +1,9 @@
 package com.nova.overlay
 
 import android.app.Activity
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -12,7 +15,9 @@ import android.graphics.ColorMatrixColorFilter
 import android.graphics.PixelFormat
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
 import android.os.IBinder
+import android.content.pm.ServiceInfo
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -154,7 +159,7 @@ private fun NovaApp(activity: Activity) {
                                 intent.putExtra("posX", posX); intent.putExtra("posY", posY)
                                 intent.putExtra("ekdMode", ekdMode); intent.putExtra("ekdStrength", ekdStrength); intent.putExtra("ekdQuality", ekdQuality)
                                 intent.putExtra("touchThrough", touchThrough)
-                                activity.startService(intent)
+                                activity.startForegroundService(intent)
                                 status = "Overlay diminta untuk ditampilkan."
                             }
                         },
@@ -475,6 +480,7 @@ class NovaOverlayService : Service() {
             stopSelf(startId)
             return START_NOT_STICKY
         }
+        startOverlayForeground()
         val decoded = decodeOverlayBitmap(this, uri)
         if (decoded == null) {
             removeOverlay()
@@ -533,8 +539,46 @@ class NovaOverlayService : Service() {
         try { manager?.addView(view, params) } catch (_: Exception) { stopSelf() }
         return START_NOT_STICKY
     }
+    private fun startOverlayForeground() {
+        val channelId = "nova_overlay_active"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                channelId,
+                "NOVA OVERLAY aktif",
+                NotificationManager.IMPORTANCE_LOW
+            )
+            (getSystemService(NOTIFICATION_SERVICE) as NotificationManager)
+                .createNotificationChannel(channel)
+        }
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, channelId)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+        }
+        val notification = builder
+            .setSmallIcon(android.R.drawable.ic_menu_view)
+            .setContentTitle("NOVA OVERLAY aktif")
+            .setContentText("Overlay pilihanmu sedang berjalan.")
+            .setOngoing(true)
+            .build()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(
+                1001,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+        } else {
+            startForeground(1001, notification)
+        }
+    }
+
     private fun removeOverlay() { try { overlay?.let { manager?.removeView(it) } } catch (_: Exception) {}; overlay = null }
-    override fun onDestroy() { removeOverlay(); super.onDestroy() }
+    override fun onDestroy() {
+        removeOverlay()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        super.onDestroy()
+    }
 }
 
 private class AlphaImageView(context: Context, private val bmp: Bitmap) : ImageView(context) {

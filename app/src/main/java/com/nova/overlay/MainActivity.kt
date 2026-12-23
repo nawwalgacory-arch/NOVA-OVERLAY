@@ -472,8 +472,8 @@ class NovaOverlayService : Service() {
             val metrics = resources.displayMetrics
             val maxX = (metrics.widthPixels - width).coerceAtLeast(0)
             val maxY = (metrics.heightPixels - height).coerceAtLeast(0)
-            x = (intent.getFloatExtra("posX", .05f).coerceIn(0f, 1f) * maxX).toInt()
-            y = (intent.getFloatExtra("posY", .12f).coerceIn(0f, 1f) * maxY).toInt()
+            x = overlayPositionFromFraction(intent.getFloatExtra("posX", .05f), width, metrics.widthPixels)
+            y = overlayPositionFromFraction(intent.getFloatExtra("posY", .12f), height, metrics.heightPixels)
         }
         if (!intent.getBooleanExtra("touchThrough", true)) view.setOnTouchListener(object : View.OnTouchListener {
             var downX = 0f; var downY = 0f; var originX = 0; var originY = 0

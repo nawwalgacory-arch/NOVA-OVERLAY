@@ -73,8 +73,8 @@ private fun NovaApp(activity: Activity) {
     var preset by remember { mutableStateOf(prefs.getString("preset", "Belum ada preset") ?: "Belum ada preset") }
     var posX by remember { mutableFloatStateOf(prefs.getFloat("pos_x", 0.05f)) }
     var posY by remember { mutableFloatStateOf(prefs.getFloat("pos_y", 0.12f)) }
-    var tolerance by remember { mutableFloatStateOf(65f) }
-    var softness by remember { mutableFloatStateOf(25f) }
+    var tolerance by remember { mutableFloatStateOf(prefs.getFloat("chroma_tolerance", 65f)) }
+    var softness by remember { mutableFloatStateOf(prefs.getFloat("chroma_softness", 25f)) }
     var status by remember { mutableStateOf("") }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { chosen ->
         if (chosen != null) {
@@ -111,7 +111,7 @@ private fun NovaApp(activity: Activity) {
                 when (tab) {
                     0 -> OverlayPage(bitmap, ekdMode, ekdStrength, ekdQuality, scale, { scale = it; prefs.edit().putFloat("scale", it).apply() },
                         alpha, { alpha = it; prefs.edit().putFloat("alpha", it).apply() },
-                        tolerance, { tolerance = it }, softness, { softness = it },
+                        tolerance, { tolerance = it; prefs.edit().putFloat("chroma_tolerance", it).apply() }, softness, { softness = it; prefs.edit().putFloat("chroma_softness", it).apply() },
                         touchThrough = touchThrough,
                         onTouchThrough = { enabled ->
                             touchThrough = enabled

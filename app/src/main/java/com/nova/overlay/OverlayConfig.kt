@@ -35,3 +35,9 @@ internal fun chromaKeyAlpha(originalAlpha: Int, greenExcess: Float, tolerance: F
     val fade = ((greenExcess - tolerance) / edge).coerceIn(0f, 1f)
     return (safeAlpha * (1f - fade)).toInt().coerceIn(0, 255)
 }
+
+/** Rejects unknown saved EKD profiles instead of applying an undefined visual mode. */
+internal fun normalizeEkdMode(mode: String?): String = when (mode) {
+    "ORGI", "SUPER", "VIVID", "COSTUM", "SUPER EKD" -> mode
+    else -> "ORGI"
+}

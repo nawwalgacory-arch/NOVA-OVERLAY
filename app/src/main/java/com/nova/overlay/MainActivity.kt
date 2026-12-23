@@ -355,7 +355,17 @@ class NovaOverlayService : Service() {
                 when (e.action) {
                     MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; originX = params.x; originY = params.y; return true }
                     MotionEvent.ACTION_MOVE -> { params.x = originX + (e.rawX - downX).toInt(); params.y = originY + (e.rawY - downY).toInt(); manager?.updateViewLayout(view, params); return true }
-                    MotionEvent.ACTION_UP -> return true
+                    MotionEvent.ACTION_UP -> {
+                        val metrics = resources.displayMetrics
+                        val maxX = (metrics.widthPixels - params.width).coerceAtLeast(1)
+                        val maxY = (metrics.heightPixels - params.height).coerceAtLeast(1)
+                        getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                            .putFloat("pos_x", (params.x.toFloat() / maxX).coerceIn(0f, 1f))
+                            .putFloat("pos_y", (params.y.toFloat() / maxY).coerceIn(0f, 1f))
+                            .putString("preset", "Custom tersimpan")
+                            .apply()
+                        return true
+                    }
                 }; return true
             }
         })

@@ -106,7 +106,7 @@ private fun NovaApp(activity: Activity) {
     }
     LaunchedEffect(game) {
         val key = normalizeGameProfileKey(game)
-        ekdMode = normalizeEkdMode(prefs.getString("ekd_${key}_mode", "ORGI"))
+        ekdMode = availableEkdMode(normalizeEkdMode(prefs.getString("ekd_${key}_mode", "ORGI")), BuildConfig.DEV_BUILD)
         ekdStrength = normalizeEkdControl(prefs.getFloat("ekd_${key}_strength", .4f), .4f)
         ekdQuality = normalizeEkdControl(prefs.getFloat("ekd_${key}_quality", .5f), .5f)
     }
@@ -393,7 +393,7 @@ private fun EkdPage(game: String, onGame: (String) -> Unit, onModeChanged: (Stri
     var quality by remember { mutableFloatStateOf(.5f) }
     var strength by remember { mutableFloatStateOf(.4f) }
     LaunchedEffect(profileKey) {
-        mode = normalizeEkdMode(prefs.getString("ekd_${profileKey}_mode", "ORGI"))
+        mode = availableEkdMode(normalizeEkdMode(prefs.getString("ekd_${profileKey}_mode", "ORGI")), BuildConfig.DEV_BUILD)
         quality = normalizeEkdControl(prefs.getFloat("ekd_${profileKey}_quality", .5f), .5f)
         strength = normalizeEkdControl(prefs.getFloat("ekd_${profileKey}_strength", .4f), .4f)
         onModeChanged(mode)
@@ -444,25 +444,27 @@ private fun EkdPage(game: String, onGame: (String) -> Unit, onModeChanged: (Stri
             Text("VARIAN GRAFIS", color = Blue, fontWeight = FontWeight.Bold)
             listOf("ORGI", "SUPER", "VIVID", "COSTUM", "SUPER EKD").forEach { option ->
                 val selected = mode == option
-                Card(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
-                    colors = CardDefaults.cardColors(containerColor = if (selected) Color(0xFF1B4770) else Color(0xFF0B1B2D)),
-                    onClick = {
+                val locked = option == "SUPER EKD" && !BuildConfig.DEV_BUILD
+                val chooseMode = {
+                    if (!locked) {
                         mode = option
                         prefs.edit().putString("ekd_${profileKey}_mode", option).apply()
                         onModeChanged(option)
                     }
+                }
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                    colors = CardDefaults.cardColors(containerColor = if (selected) Color(0xFF1B4770) else Color(0xFF0B1B2D)),
+                    onClick = chooseMode
                 ) {
                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected, {
-                            mode = option
-                            prefs.edit().putString("ekd_${profileKey}_mode", option).apply()
-                            onModeChanged(option)
-                        })
+                        RadioButton(selected, { chooseMode() }, enabled = !locked)
                         Column(Modifier.weight(1f)) {
-                            Text(option, color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(option, color = if (locked) Color.LightGray else Color.White, fontWeight = FontWeight.Bold)
                             Text(descriptions[option] ?: "", color = Color.LightGray, fontSize = 11.sp)
+                            if (locked) Text("TERKUNCI · KHUSUS DEV / PEMILIK", color = Blue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
+                        if (locked) Icon(Icons.Default.Lock, contentDescription = "Khusus developer", tint = Blue)
                     }
                 }
             }
@@ -538,8 +540,10 @@ class NovaOverlayService : Service() {
             stopSelf(startId)
             return START_NOT_STICKY
         }
+        // Public APK must never activate the developer-only profile, even via a crafted service intent.
+        val selectedMode = availableEkdMode(intent.getStringExtra("ekdMode") ?: "ORGI", BuildConfig.DEV_BUILD)
         val bmp = try {
-            sharpenForEkd(decoded, ekdSharpnessAmount(intent.getStringExtra("ekdMode") ?: "ORGI", intent.getFloatExtra("ekdStrength", .4f), intent.getFloatExtra("ekdQuality", .5f)))
+            sharpenForEkd(decoded, ekdSharpnessAmount(selectedMode, intent.getFloatExtra("ekdStrength", .4f), intent.getFloatExtra("ekdQuality", .5f)))
         } catch (_: Exception) {
             decoded
         }
@@ -547,7 +551,7 @@ class NovaOverlayService : Service() {
         manager = getSystemService(WINDOW_SERVICE) as WindowManager
         val view = AlphaImageView(this, bmp)
         view.alpha = intent.getFloatExtra("alpha", 1f)
-        view.colorFilter = ColorMatrixColorFilter(ColorMatrix(ekdComposeMatrix(intent.getStringExtra("ekdMode") ?: "ORGI", intent.getFloatExtra("ekdStrength", .4f), intent.getFloatExtra("ekdQuality", .5f))))
+        view.colorFilter = ColorMatrixColorFilter(ColorMatrix(ekdComposeMatrix(selectedMode, intent.getFloatExtra("ekdStrength", .4f), intent.getFloatExtra("ekdQuality", .5f))))
         val requestedFactor = intent.getFloatExtra("scale", 1f)
         val factor = boundedOverlayScale(requestedFactor, bmp.width, bmp.height)
         val params = WindowManager.LayoutParams(

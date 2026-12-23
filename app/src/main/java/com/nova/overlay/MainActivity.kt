@@ -90,7 +90,7 @@ private fun NovaApp(activity: Activity) {
     }
     LaunchedEffect(game) {
         val key = normalizeGameProfileKey(game)
-        ekdMode = prefs.getString("ekd_${key}_mode", "ORGI") ?: "ORGI"
+        ekdMode = normalizeEkdMode(prefs.getString("ekd_${key}_mode", "ORGI"))
         ekdStrength = prefs.getFloat("ekd_${key}_strength", .4f)
         ekdQuality = prefs.getFloat("ekd_${key}_quality", .5f)
     }
@@ -332,7 +332,7 @@ private fun EkdPage(game: String, onGame: (String) -> Unit, onModeChanged: (Stri
     var quality by remember { mutableFloatStateOf(.5f) }
     var strength by remember { mutableFloatStateOf(.4f) }
     LaunchedEffect(profileKey) {
-        mode = prefs.getString("ekd_${profileKey}_mode", "ORGI") ?: "ORGI"
+        mode = normalizeEkdMode(prefs.getString("ekd_${profileKey}_mode", "ORGI"))
         quality = prefs.getFloat("ekd_${profileKey}_quality", .5f)
         strength = prefs.getFloat("ekd_${profileKey}_strength", .4f)
         onModeChanged(mode)

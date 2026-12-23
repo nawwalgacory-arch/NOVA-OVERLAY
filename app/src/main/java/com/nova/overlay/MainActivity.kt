@@ -161,8 +161,15 @@ private fun NovaApp(activity: Activity) {
                                 intent.putExtra("posX", posX); intent.putExtra("posY", posY)
                                 intent.putExtra("ekdMode", ekdMode); intent.putExtra("ekdStrength", ekdStrength); intent.putExtra("ekdQuality", ekdQuality)
                                 intent.putExtra("touchThrough", touchThrough)
-                                activity.startForegroundService(intent)
-                                status = "Overlay diminta untuk ditampilkan."
+                                try {
+                                    activity.startForegroundService(intent)
+                                    status = "Perintah menampilkan overlay dikirim. Periksa notifikasi NOVA OVERLAY."
+                                } catch (e: Exception) {
+                                    status = when (e) {
+                                        is SecurityException -> "Android menolak izin layanan overlay. Periksa izin tampil di atas aplikasi lain dan izin notifikasi."
+                                        else -> "Overlay gagal dimulai: " + (e.message ?: "kesalahan sistem")
+                                    }
+                                }
                             }
                         },
                         onHide = { activity.stopService(Intent(activity, NovaOverlayService::class.java)); status = "Overlay dihentikan." }

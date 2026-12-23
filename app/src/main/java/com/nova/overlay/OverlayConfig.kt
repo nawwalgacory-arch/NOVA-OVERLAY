@@ -41,3 +41,15 @@ internal fun normalizeEkdMode(mode: String?): String = when (mode) {
     "ORGI", "SUPER", "VIVID", "COSTUM", "SUPER EKD" -> mode
     else -> "ORGI"
 }
+
+/** Reduces green spill on partially keyed pixels to soften bright green fringes. */
+internal fun chromaDespillGreen(red: Int, green: Int, blue: Int, originalAlpha: Int, remainingAlpha: Int): Int {
+    val safeGreen = green.coerceIn(0, 255)
+    val safeOriginal = originalAlpha.coerceIn(0, 255)
+    if (safeOriginal == 0) return safeGreen
+    val safeRemaining = remainingAlpha.coerceIn(0, safeOriginal)
+    val neutralGreen = maxOf(red.coerceIn(0, 255), blue.coerceIn(0, 255))
+    val removedFraction = (safeOriginal - safeRemaining).toFloat() / safeOriginal
+    return (safeGreen - (safeGreen - neutralGreen).coerceAtLeast(0) * removedFraction)
+        .toInt().coerceIn(0, 255)
+}

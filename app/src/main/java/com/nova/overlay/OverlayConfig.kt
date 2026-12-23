@@ -18,3 +18,10 @@ internal fun clampOverlayPosition(position: Int, overlaySize: Int, screenSize: I
     val maximum = (screenSize - overlaySize).coerceAtLeast(0)
     return position.coerceIn(0, maximum)
 }
+
+/** Converts a saved 0..1 position into a safe pixel coordinate. */
+internal fun overlayPositionFromFraction(fraction: Float, overlaySize: Int, screenSize: Int): Int {
+    val maximum = (screenSize - overlaySize).coerceAtLeast(0)
+    val safeFraction = fraction.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+    return (safeFraction * maximum).toInt().coerceIn(0, maximum)
+}

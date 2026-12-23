@@ -67,6 +67,7 @@ private fun NovaApp(activity: Activity) {
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
     var scale by remember { mutableFloatStateOf(prefs.getFloat("scale", 1f)) }
     var alpha by remember { mutableFloatStateOf(prefs.getFloat("alpha", 1f)) }
+    var touchThrough by remember { mutableStateOf(prefs.getBoolean("touch_through", true)) }
     var preset by remember { mutableStateOf(prefs.getString("preset", "Belum ada preset") ?: "Belum ada preset") }
     var posX by remember { mutableFloatStateOf(prefs.getFloat("pos_x", 0.05f)) }
     var posY by remember { mutableFloatStateOf(prefs.getFloat("pos_y", 0.12f)) }
@@ -107,6 +108,12 @@ private fun NovaApp(activity: Activity) {
                     0 -> OverlayPage(bitmap, ekdMode, scale, { scale = it; prefs.edit().putFloat("scale", it).apply() },
                         alpha, { alpha = it; prefs.edit().putFloat("alpha", it).apply() },
                         tolerance, { tolerance = it }, softness, { softness = it },
+                        touchThrough = touchThrough,
+                        onTouchThrough = { enabled ->
+                            touchThrough = enabled
+                            prefs.edit().putBoolean("touch_through", enabled).apply()
+                            status = if (enabled) "Mode sentuhan tembus aktif. Overlay tidak bisa digeser saat mode ini aktif." else "Mode geser aktif. Overlay dapat dipindahkan dengan menyeret gambar."
+                        },
                         onPick = { picker.launch(arrayOf("image/*")) },
                         onKey = {
                             val src = bitmap
@@ -130,6 +137,7 @@ private fun NovaApp(activity: Activity) {
                                 intent.putExtra("uri", uri.toString()); intent.putExtra("scale", scale); intent.putExtra("alpha", alpha)
                                 intent.putExtra("posX", posX); intent.putExtra("posY", posY)
                                 intent.putExtra("ekdMode", ekdMode)
+                                intent.putExtra("touchThrough", touchThrough)
                                 activity.startService(intent)
                                 status = "Overlay diminta untuk ditampilkan."
                             }
@@ -176,6 +184,7 @@ private fun CardSection(title: String, body: @Composable ColumnScope.() -> Unit)
 private fun OverlayPage(
     bitmap: Bitmap?, ekdMode: String, scale: Float, setScale: (Float) -> Unit, alpha: Float, setAlpha: (Float) -> Unit,
     tolerance: Float, setTolerance: (Float) -> Unit, softness: Float, setSoftness: (Float) -> Unit,
+    touchThrough: Boolean, onTouchThrough: (Boolean) -> Unit,
     onPick: () -> Unit, onKey: () -> Unit, onShow: () -> Unit, onHide: () -> Unit
 ) {
     CardSection("Overlay & Pratinjau") {
@@ -189,6 +198,10 @@ private fun OverlayPage(
         Slider(scale, setScale, valueRange = .25f..2.5f)
         Text("Transparansi: " + (alpha * 100).toInt() + "%", color = Color.White)
         Slider(alpha, setAlpha)
+        OutlinedButton(onClick = { onTouchThrough(!touchThrough) }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (touchThrough) "Mode sentuhan: TEMBUS ke game" else "Mode sentuhan: GESER overlay")
+        }
+        Text(if (touchThrough) "Sentuhan diteruskan ke game/aplikasi di bawah overlay. Overlay tidak dapat digeser saat mode ini aktif." else "Overlay dapat digeser, tetapi area jendelanya menerima sentuhan.", color = Color.LightGray, fontSize = 11.sp)
         Button(onClick = onShow, enabled = bitmap != null, modifier = Modifier.fillMaxWidth()) { Text("Tampilkan overlay di layar") }
         OutlinedButton(onClick = onHide, modifier = Modifier.fillMaxWidth()) { Text("Hentikan overlay") }
     }
@@ -338,7 +351,8 @@ class NovaOverlayService : Service() {
             (bmp.width * factor).toInt().coerceAtLeast(1),
             (bmp.height * factor).toInt().coerceAtLeast(1),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                (if (intent.getBooleanExtra("touchThrough", true)) WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE else 0),
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
@@ -348,7 +362,7 @@ class NovaOverlayService : Service() {
             x = (intent.getFloatExtra("posX", .05f).coerceIn(0f, 1f) * maxX).toInt()
             y = (intent.getFloatExtra("posY", .12f).coerceIn(0f, 1f) * maxY).toInt()
         }
-        view.setOnTouchListener(object : View.OnTouchListener {
+        if (!intent.getBooleanExtra("touchThrough", true)) view.setOnTouchListener(object : View.OnTouchListener {
             var downX = 0f; var downY = 0f; var originX = 0; var originY = 0
             override fun onTouch(v: View, e: MotionEvent): Boolean {
                 if (!view.alphaHit(e.x, e.y)) return false

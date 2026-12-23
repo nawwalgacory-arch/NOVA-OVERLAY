@@ -464,14 +464,12 @@ class NovaOverlayService : Service() {
             (bmp.width * factor).toInt().coerceAtLeast(1),
             (bmp.height * factor).toInt().coerceAtLeast(1),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 (if (intent.getBooleanExtra("touchThrough", true)) WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE else 0),
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             val metrics = resources.displayMetrics
-            val maxX = (metrics.widthPixels - width).coerceAtLeast(0)
-            val maxY = (metrics.heightPixels - height).coerceAtLeast(0)
             x = overlayPositionFromFraction(intent.getFloatExtra("posX", .05f), width, metrics.widthPixels)
             y = overlayPositionFromFraction(intent.getFloatExtra("posY", .12f), height, metrics.heightPixels)
         }

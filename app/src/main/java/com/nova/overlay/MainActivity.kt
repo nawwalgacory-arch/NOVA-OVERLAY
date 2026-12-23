@@ -191,10 +191,13 @@ private fun OverlayPage(
     touchThrough: Boolean, onTouchThrough: (Boolean) -> Unit,
     onPick: () -> Unit, onKey: () -> Unit, onShow: () -> Unit, onHide: () -> Unit
 ) {
+    val previewBitmap = remember(bitmap, ekdMode, ekdStrength, ekdQuality) {
+        bitmap?.let { source -> sharpenForEkd(source, ekdSharpnessAmount(ekdMode, ekdStrength, ekdQuality)) }
+    }
     CardSection("Overlay & Pratinjau") {
         Button(onClick = onPick, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.AddPhotoAlternate, null); Spacer(Modifier.width(8.dp)); Text("Pilih gambar dari perangkat") }
         Box(Modifier.fillMaxWidth().height(190.dp).background(Color(0xFF1C3551), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-            if (bitmap != null) Image(bitmap.asImageBitmap(), null, modifier = Modifier.fillMaxWidth(.85f).height(165.dp),
+            if (previewBitmap != null) Image(previewBitmap.asImageBitmap(), null, modifier = Modifier.fillMaxWidth(.85f).height(165.dp),
                 colorFilter = ColorFilter.colorMatrix(ComposeColorMatrix(ekdComposeMatrix(ekdMode, ekdStrength, ekdQuality))))
             else Text("Pratinjau gambar muncul di sini", color = Color.LightGray)
         }
@@ -241,6 +244,49 @@ private fun ekdComposeMatrix(mode: String, strength: Float = .4f, quality: Float
         contrast,0f,0f,0f,0f, 0f,contrast,0f,0f,0f, 0f,0f,contrast,0f,0f, 0f,0f,0f,1f,0f
     )))
     return m.array
+}
+
+private fun ekdSharpnessAmount(mode: String, strength: Float, quality: Float): Float = when (mode) {
+    "SUPER" -> .48f * (.75f + quality.coerceIn(0f, 1f) * .5f)
+    "SUPER EKD" -> .75f * strength.coerceIn(0f, 1f) * (.75f + quality.coerceIn(0f, 1f) * .5f)
+    else -> 0f
+}
+
+// Lightweight 3x3 unsharp-style convolution for the selected still overlay image.
+private fun sharpenForEkd(source: Bitmap, amount: Float): Bitmap {
+    if (amount <= 0.001f || source.width < 3 || source.height < 3) return source
+    val width = source.width
+    val height = source.height
+    val input = IntArray(width * height)
+    val output = IntArray(width * height)
+    source.getPixels(input, 0, width, 0, 0, width, height)
+    val a = amount.coerceIn(0f, 0.8f)
+    for (y in 0 until height) {
+        for (x in 0 until width) {
+            val index = y * width + x
+            if (x == 0 || y == 0 || x == width - 1 || y == height - 1) {
+                output[index] = input[index]
+                continue
+            }
+            val center = input[index]
+            val left = input[index - 1]
+            val right = input[index + 1]
+            val up = input[index - width]
+            val down = input[index + width]
+            fun channel(shift: Int): Int {
+                val base = (center ushr shift) and 0xff
+                val neighbors = ((left ushr shift) and 0xff) + ((right ushr shift) and 0xff) +
+                    ((up ushr shift) and 0xff) + ((down ushr shift) and 0xff)
+                return (base * (1f + 4f * a) - neighbors * a).toInt().coerceIn(0, 255)
+            }
+            output[index] = Pixel.argb(
+                Pixel.alpha(center), channel(16), channel(8), channel(0)
+            )
+        }
+    }
+    return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
+        it.setPixels(output, 0, width, 0, 0, width, height)
+    }
 }
 
 private fun keyGreen(src: Bitmap, tolerance: Float, softness: Float): Bitmap {
@@ -362,7 +408,8 @@ class NovaOverlayService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val uri = intent?.getStringExtra("uri")?.let(Uri::parse) ?: return START_NOT_STICKY
-        val bmp = try { contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } } catch (_: Exception) { null } ?: return START_NOT_STICKY
+        val decoded = try { contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } } catch (_: Exception) { null } ?: return START_NOT_STICKY
+        val bmp = sharpenForEkd(decoded, ekdSharpnessAmount(intent.getStringExtra("ekdMode") ?: "ORGI", intent.getFloatExtra("ekdStrength", .4f), intent.getFloatExtra("ekdQuality", .5f)))
         removeOverlay()
         manager = getSystemService(WINDOW_SERVICE) as WindowManager
         val view = AlphaImageView(this, bmp)

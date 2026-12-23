@@ -97,6 +97,21 @@ class OverlayConfigTest {
         assertEquals(180, chromaKeyAlpha(180, 100f, Float.NaN, 20f))
     }
 
+
+    @Test
+    fun supportedEkdProfilesArePreserved() {
+        listOf("ORGI", "SUPER", "VIVID", "COSTUM", "SUPER EKD").forEach {
+            assertEquals(it, normalizeEkdMode(it))
+        }
+    }
+
+    @Test
+    fun unknownOrMissingEkdProfileFallsBackToOriginal() {
+        assertEquals("ORGI", normalizeEkdMode(null))
+        assertEquals("ORGI", normalizeEkdMode(""))
+        assertEquals("ORGI", normalizeEkdMode("DLSS"))
+    }
+
     @Test
     fun invalidBitmapDimensionsReturnSafeMinimum() {
         assertEquals(0.1f, boundedOverlayScale(1f, 0, 500), 0.0001f)

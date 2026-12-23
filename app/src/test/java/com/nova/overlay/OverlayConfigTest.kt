@@ -73,6 +73,30 @@ class OverlayConfigTest {
         assertEquals(0, overlayPositionFromFraction(.8f, 1200, 1000))
     }
 
+
+    @Test
+    fun chromaKeyKeepsPixelsWithinToleranceOpaque() {
+        assertEquals(255, chromaKeyAlpha(255, 60f, 65f, 25f))
+    }
+
+    @Test
+    fun chromaKeySoftensAlphaAcrossEdgeRange() {
+        assertEquals(127, chromaKeyAlpha(255, 75f, 65f, 20f))
+    }
+
+    @Test
+    fun chromaKeyRemovesStrongGreenAndPreservesAlphaBounds() {
+        assertEquals(0, chromaKeyAlpha(255, 100f, 65f, 20f))
+        assertEquals(0, chromaKeyAlpha(-10, 100f, 65f, 20f))
+        assertEquals(255, chromaKeyAlpha(300, 60f, 65f, 20f))
+    }
+
+    @Test
+    fun chromaKeyHandlesNonFiniteSettingsWithoutCorruptingAlpha() {
+        assertEquals(180, chromaKeyAlpha(180, Float.NaN, 65f, 20f))
+        assertEquals(180, chromaKeyAlpha(180, 100f, Float.NaN, 20f))
+    }
+
     @Test
     fun invalidBitmapDimensionsReturnSafeMinimum() {
         assertEquals(0.1f, boundedOverlayScale(1f, 0, 500), 0.0001f)

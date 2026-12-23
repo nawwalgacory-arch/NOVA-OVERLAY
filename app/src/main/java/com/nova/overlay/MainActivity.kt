@@ -89,7 +89,7 @@ private fun NovaApp(activity: Activity) {
         if (uri != null && bitmap == null) bitmap = decodeOverlayBitmap(activity, uri!!)
     }
     LaunchedEffect(game) {
-        val key = game.ifBlank { "default" }.replace(Regex("[^A-Za-z0-9]"), "_")
+        val key = normalizeGameProfileKey(game)
         ekdMode = prefs.getString("ekd_${key}_mode", "ORGI") ?: "ORGI"
         ekdStrength = prefs.getFloat("ekd_${key}_strength", .4f)
         ekdQuality = prefs.getFloat("ekd_${key}_quality", .5f)
@@ -459,7 +459,7 @@ class NovaOverlayService : Service() {
         view.alpha = intent.getFloatExtra("alpha", 1f)
         view.colorFilter = ColorMatrixColorFilter(ColorMatrix(ekdComposeMatrix(intent.getStringExtra("ekdMode") ?: "ORGI", intent.getFloatExtra("ekdStrength", .4f), intent.getFloatExtra("ekdQuality", .5f))))
         val requestedFactor = intent.getFloatExtra("scale", 1f)
-        val factor = requestedFactor.coerceAtMost(minOf(1000f / bmp.width, 1000f / bmp.height)).coerceAtLeast(0.1f)
+        val factor = boundedOverlayScale(requestedFactor, bmp.width, bmp.height)
         val params = WindowManager.LayoutParams(
             (bmp.width * factor).toInt().coerceAtLeast(1),
             (bmp.height * factor).toInt().coerceAtLeast(1),

@@ -25,3 +25,13 @@ internal fun overlayPositionFromFraction(fraction: Float, overlaySize: Int, scre
     val safeFraction = fraction.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
     return (safeFraction * maximum).toInt().coerceIn(0, maximum)
 }
+
+/** Computes the remaining alpha for a green-screen pixel. */
+internal fun chromaKeyAlpha(originalAlpha: Int, greenExcess: Float, tolerance: Float, softness: Float): Int {
+    val safeAlpha = originalAlpha.coerceIn(0, 255)
+    if (!greenExcess.isFinite() || !tolerance.isFinite() || !softness.isFinite()) return safeAlpha
+    if (greenExcess <= tolerance) return safeAlpha
+    val edge = maxOf(1f, softness)
+    val fade = ((greenExcess - tolerance) / edge).coerceIn(0f, 1f)
+    return (safeAlpha * (1f - fade)).toInt().coerceIn(0, 255)
+}

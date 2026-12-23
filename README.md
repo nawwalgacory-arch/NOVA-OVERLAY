@@ -21,6 +21,15 @@ NOVA OVERLAY is an Android overlay utility with three main sections: Overlay, No
 - The app has not yet been validated on a matrix of physical devices or Android versions. A successful CI build is not a substitute for on-device testing.
 - Ads removal/premium billing is not implemented in this build.
 
+## Two APK editions
+
+GitHub Actions builds two separate debug APKs:
+
+- **NOVA OVERLAY Public** (`public` flavor): ORGI, SUPER, VIVID, and COSTUM are available. SUPER EKD is shown as locked and cannot be activated.
+- **NOVA OVERLAY Dev / Owner** (`dev` flavor): includes access to SUPER EKD. This is a separate developer build with application ID suffix `.dev`, so it can be installed alongside the public edition.
+
+The public edition also checks the selected profile inside the overlay service, so passing a crafted service intent cannot unlock SUPER EKD.
+
 ## Build
 
-The GitHub Actions workflow builds a debug APK using Gradle. Minimum Android version is Android 12 (API 31); compile/target SDK is 36. Android 17 compatibility and device-specific behavior still require real-device validation.
+Run `gradle assemblePublicDebug assembleDevDebug` to build both debug APKs. Minimum Android version is Android 12 (API 31); compile/target SDK is 36. Android 17 compatibility and device-specific behavior still require real-device validation.

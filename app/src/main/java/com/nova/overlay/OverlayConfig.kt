@@ -37,6 +37,10 @@ internal fun chromaKeyAlpha(originalAlpha: Int, greenExcess: Float, tolerance: F
 }
 
 /** Rejects unknown saved EKD profiles instead of applying an undefined visual mode. */
+/** Sanitizes a saved EKD slider value before it reaches Compose controls or rendering. */
+internal fun normalizeEkdControl(value: Float, fallback: Float): Float =
+    (if (value.isFinite()) value else fallback).coerceIn(0f, 1f)
+
 internal fun normalizeEkdMode(mode: String?): String = when (mode) {
     "ORGI", "SUPER", "VIVID", "COSTUM", "SUPER EKD" -> mode
     else -> "ORGI"

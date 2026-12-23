@@ -317,7 +317,9 @@ private fun keyGreen(src: Bitmap, tolerance: Float, softness: Float): Bitmap {
         val c = px[i]; val r = Pixel.red(c).toFloat(); val g = Pixel.green(c).toFloat(); val b = Pixel.blue(c).toFloat()
         val greenExcess = g - max(r, b)
         if (greenExcess > tolerance) {
-            px[i] = Pixel.argb(chromaKeyAlpha(Pixel.alpha(c), greenExcess, tolerance, softness), r.toInt(), g.toInt(), b.toInt())
+            val remainingAlpha = chromaKeyAlpha(Pixel.alpha(c), greenExcess, tolerance, softness)
+            val cleanedGreen = chromaDespillGreen(r.toInt(), g.toInt(), b.toInt(), Pixel.alpha(c), remainingAlpha)
+            px[i] = Pixel.argb(remainingAlpha, r.toInt(), cleanedGreen, b.toInt())
         }
     }
     out.setPixels(px, 0, w, 0, 0, w, h); return out

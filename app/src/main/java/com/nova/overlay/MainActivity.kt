@@ -131,6 +131,7 @@ private fun NovaApp(activity: Activity) {
                         onPick = { picker.launch(arrayOf("image/*")) },
                         onClear = {
                             activity.stopService(Intent(activity, NovaOverlayService::class.java))
+                            uri?.let { deleteOwnedChromaFile(activity, it) }
                             uri = null
                             bitmap = null
                             prefs.edit().remove("image_uri").apply()
@@ -143,6 +144,7 @@ private fun NovaApp(activity: Activity) {
                                 val result = keyGreen(src, tolerance, softness)
                                 val file = File(activity.filesDir, "nova-key-" + System.currentTimeMillis() + ".png")
                                 FileOutputStream(file).use { result.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                                uri?.let { deleteOwnedChromaFile(activity, it) }
                                 uri = Uri.fromFile(file); bitmap = result
                                 prefs.edit().putString("image_uri", uri.toString()).apply()
                                 status = "Chroma key diterapkan."
@@ -245,6 +247,21 @@ private fun openOverlayInputStream(context: Context, uri: Uri) =
     } else {
         context.contentResolver.openInputStream(uri)
     }
+
+// Only remove temporary chroma-key files created by this app; never delete gallery content.
+private fun deleteOwnedChromaFile(context: Context, uri: Uri) {
+    if (uri.scheme != "file") return
+    try {
+        val file = uri.path?.let(::File) ?: return
+        val appFiles = context.filesDir.canonicalFile
+        val candidate = file.canonicalFile
+        if (candidate.parentFile == appFiles && candidate.name.startsWith("nova-key-")) {
+            candidate.delete()
+        }
+    } catch (_: Exception) {
+        // Cleanup is best-effort and must not interrupt overlay controls.
+    }
+}
 
 // Supports both gallery content:// URIs and NOVA's own file:// chroma-key output.
 private fun decodeOverlayBitmap(context: Context, uri: Uri, maxDimension: Int = 1600): Bitmap? {

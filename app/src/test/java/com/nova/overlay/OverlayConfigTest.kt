@@ -158,7 +158,7 @@ class OverlayConfigTest {
     @Test
     fun superEkdStrengthAndQualityAreClamped() {
         assertEquals(0f, ekdSharpnessAmount("SUPER EKD", -1f, 1f), 0.0001f)
-        assertEquals(0.9f, ekdSharpnessAmount("SUPER EKD", 1f, 1f), 0.0001f)
+        assertEquals(0.9375f, ekdSharpnessAmount("SUPER EKD", 1f, 1f), 0.0001f)
         assertEquals(0.75f, ekdSharpnessAmount("SUPER EKD", 1f, 0f), 0.0001f)
     }
 

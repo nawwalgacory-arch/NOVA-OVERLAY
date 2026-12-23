@@ -6,7 +6,9 @@ internal fun normalizeGameProfileKey(gameName: String): String =
 
 /** Keeps overlay dimensions within a practical maximum while avoiding zero-sized views. */
 internal fun boundedOverlayScale(requested: Float, bitmapWidth: Int, bitmapHeight: Int, maxDimension: Float = 1000f): Float {
-    if (bitmapWidth <= 0 || bitmapHeight <= 0 || maxDimension <= 0f) return 0.1f
+    if (bitmapWidth <= 0 || bitmapHeight <= 0 || !maxDimension.isFinite() || maxDimension <= 0f) return 0.1f
     val upperBound = minOf(maxDimension / bitmapWidth, maxDimension / bitmapHeight)
-    return requested.coerceAtMost(upperBound).coerceAtLeast(0.1f)
+    val safeRequest = requested.takeIf { it.isFinite() } ?: 0.1f
+    // Apply the minimum first, then the image-size ceiling so very large images remain capped.
+    return safeRequest.coerceAtLeast(0.1f).coerceAtMost(upperBound)
 }

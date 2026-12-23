@@ -323,7 +323,7 @@ private fun ekdComposeMatrix(mode: String, strength: Float = .4f, quality: Float
     return m.array
 }
 
-private fun ekdSharpnessAmount(mode: String, strength: Float, quality: Float): Float = when (mode) {
+internal fun ekdSharpnessAmount(mode: String, strength: Float, quality: Float): Float = when (mode) {
     "SUPER" -> .48f * (.75f + quality.coerceIn(0f, 1f) * .5f)
     // Strongest profile: prioritise detail while retaining a user-controlled intensity.
     "SUPER EKD" -> (.8f * (.65f + strength.coerceIn(0f, 1f) * .35f) *

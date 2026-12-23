@@ -98,6 +98,23 @@ class OverlayConfigTest {
     }
 
 
+
+    @Test
+    fun chromaDespillKeepsGreenWhenPixelIsUntouched() {
+        assertEquals(220, chromaDespillGreen(40, 220, 30, 255, 255))
+    }
+
+    @Test
+    fun chromaDespillReducesGreenFringeInProportionToTransparency() {
+        assertEquals(130, chromaDespillGreen(40, 220, 30, 255, 127))
+        assertEquals(40, chromaDespillGreen(40, 220, 30, 255, 0))
+    }
+
+    @Test
+    fun chromaDespillClampsInvalidChannelValues() {
+        assertEquals(255, chromaDespillGreen(300, 300, -5, 255, 255))
+    }
+
     @Test
     fun supportedEkdProfilesArePreserved() {
         listOf("ORGI", "SUPER", "VIVID", "COSTUM", "SUPER EKD").forEach {
